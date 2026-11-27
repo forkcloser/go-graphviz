@@ -65,6 +65,7 @@ Fork of https://github.com/goccy/go-graphviz (`master`).
 | A node is sized by its image as the file is at that layout. Graphviz keeps the size of every image it has sized, by name, for the life of the process, so an image file that changed between two layouts in one process kept its first size: the node, and the box the image is drawn in | https://github.com/forkcloser/go-graphviz/pull/272 |
 | The files the module opens, reads, lists and writes go through [go-xos](https://github.com/forkcloser/go-xos), which is `os` call for call: a graph's file, a rendering written to a path, the font directories and fonts, and the files a graph names. On Windows such a file can be renamed or removed while it is open, where `os` holds it. go-xos is a requirement of the module | https://github.com/forkcloser/go-graphviz/pull/274 |
 | A render of a graph that is not the one laid out last in the process is refused, with `gvc.ErrNotLaidOutLast`. Graphviz keeps a layout's attribute symbols and progress in variables of its own, one set for the process, and renders from them: `gvc.Context`'s `Layout` of one graph, `Layout` of another, `RenderData` of the first trapped the module, and every call in the process failed after it | https://github.com/forkcloser/go-graphviz/pull/277 |
+| `gvc.Context.Layout` frees the layout a graph already has before it lays out. Graphviz lays out over it: the earlier layout stayed in the module, and what it left on the graph trapped the module at a later layout | https://github.com/forkcloser/go-graphviz/pull/277 |
 
 ## Graphviz source edits
 
