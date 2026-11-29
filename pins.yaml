@@ -15,7 +15,7 @@
 #
 # The dot-<os>-<arch> entries are not inputs of the module: they are the
 # native dot the tests compare it with (`just oracle`), Graphviz's own, built
-# unpatched by forkcloser/testbin from the release the graphviz entry pins,
+# unpatched by packcloser/testbin from the release the graphviz entry pins,
 # one archive per platform the tests run on, moved together. testbin attests
 # its archives, and the entries are held to the attestation. When the
 # graphviz entry moves, testbin releases that Graphviz first and these move
@@ -107,47 +107,47 @@ pins:
       source: 8e5ef7b9ff1f0a8f82126e102a673fb26464d75496a1238cd88d1c3fed00dd8d
       sha256: ad66da82ac13f163e424b1643f16c6dfcccc98b5966296b43e52d3cab04f84a8
   - name: dot-linux-amd64
-    renovate: github-releases forkcloser/testbin
-    version: 0.5.1
-    url: https://github.com/forkcloser/testbin/releases/download/v${version}/graphviz-linux-amd64.tar.gz
-    verify: github-attestation forkcloser/testbin forkcloser/testbin/.github/workflows/release.yaml
+    renovate: github-releases packcloser/testbin
+    version: 0.5.2
+    url: https://github.com/packcloser/testbin/releases/download/v${version}/graphviz-linux-amd64.tar.gz
+    verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml
     digest:
-      version: 0.5.1
-      source: ef3feb8750e10e44080863809c31801bf888994616f9f66a882d0f4000db5c26
-      sha256: 8bfa333fd38e9f981e49a8cbe6a8065480ad598c564d25f48620f0145a0e2627
+      version: 0.5.2
+      source: 456c70fb83f0bc23421788497a550be8a77a72785b6388ab52a9e8ddf985470a
+      sha256: bbe9f966a267c7da2c66bc29da2950fe17b642cb45a4bf05193430634c8f5cee
   - name: dot-linux-arm64
-    renovate: github-releases forkcloser/testbin
-    version: 0.5.1
-    url: https://github.com/forkcloser/testbin/releases/download/v${version}/graphviz-linux-arm64.tar.gz
-    verify: github-attestation forkcloser/testbin forkcloser/testbin/.github/workflows/release.yaml
+    renovate: github-releases packcloser/testbin
+    version: 0.5.2
+    url: https://github.com/packcloser/testbin/releases/download/v${version}/graphviz-linux-arm64.tar.gz
+    verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml
     digest:
-      version: 0.5.1
-      source: 0e4536818db3fbb00938f456299b252cbab187383ecd11db9e996691bb7edb66
-      sha256: 7073d899d8e152fcde5234ee3c3ec9b59c5356527d72c478540565dc060e7fd8
+      version: 0.5.2
+      source: 851c6c88f28c244fa9e77e8031bc548e8b6194da5e47d03d31e83e944bd4662a
+      sha256: af26be9c39534117a25e827d5eda2c821c5013c060c94ae00a400ee9e7ed7b37
   - name: dot-darwin-arm64
-    renovate: github-releases forkcloser/testbin
-    version: 0.5.1
-    url: https://github.com/forkcloser/testbin/releases/download/v${version}/graphviz-darwin-arm64.tar.gz
-    verify: github-attestation forkcloser/testbin forkcloser/testbin/.github/workflows/release.yaml
+    renovate: github-releases packcloser/testbin
+    version: 0.5.2
+    url: https://github.com/packcloser/testbin/releases/download/v${version}/graphviz-darwin-arm64.tar.gz
+    verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml
     digest:
-      version: 0.5.1
-      source: e0edf916f0e153d6e45b958a20291feee822280a1e5e78a30c54d60d0988a1f7
-      sha256: 73b6f3f1ffec489a2cd29035086258050cb29e1de887b93afbe1a7cfd5b684a7
+      version: 0.5.2
+      source: b9e459b695730da2908e1688a5c955954f45a7e19d7d59d9b71dfe7a0d1724fa
+      sha256: 9aebc4cb3c08405c4f188583d8e576d797ea2e6a9546f7475f1f91850c10502a
   - name: dot-windows-amd64
-    renovate: github-releases forkcloser/testbin
-    version: 0.5.1
-    url: https://github.com/forkcloser/testbin/releases/download/v${version}/graphviz-windows-amd64.tar.gz
-    verify: github-attestation forkcloser/testbin forkcloser/testbin/.github/workflows/release.yaml
+    renovate: github-releases packcloser/testbin
+    version: 0.5.2
+    url: https://github.com/packcloser/testbin/releases/download/v${version}/graphviz-windows-amd64.tar.gz
+    verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml
     digest:
-      version: 0.5.1
-      source: 3397b93e5a0f12d0931ad7ca49098ef34ed35da655dd4ba2c99bb3e598f2df73
-      sha256: bffb765a8449a580ba6c42fd13afb0ce7861dbc4f3bdbc3bcbe95cc1d59bb8ee
+      version: 0.5.2
+      source: 96b05939eddd794b4016a6ce2369cbcdfa643ab56f3375e8ba1b0f33a255ccf0
+      sha256: 27a00760b47cd2989e06e47f3a7fba82b024f7d5cacddf04ddbefc4b859dc578
   - name: dot-windows-arm64
-    renovate: github-releases forkcloser/testbin
-    version: 0.5.1
-    url: https://github.com/forkcloser/testbin/releases/download/v${version}/graphviz-windows-arm64.tar.gz
-    verify: github-attestation forkcloser/testbin forkcloser/testbin/.github/workflows/release.yaml
+    renovate: github-releases packcloser/testbin
+    version: 0.5.2
+    url: https://github.com/packcloser/testbin/releases/download/v${version}/graphviz-windows-arm64.tar.gz
+    verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml
     digest:
-      version: 0.5.1
-      source: 36baadb34cd015dd283df002c5db7508c06b51d502252b98847413d75d776690
-      sha256: 506bbf221b79488afd927a2cfb1bd109456111522ab80cd4ccfb468c2c88da33
+      version: 0.5.2
+      source: 9c4308c7ba9a100b355f4513aa962cb9f59df4cdf851f03b67746fa899c9ff5e
+      sha256: 075a1d1305f08cd7c8152a126afd5e98011bd50150dad3a94dfad7675fdfcbd3
