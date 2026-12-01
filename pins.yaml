@@ -108,7 +108,7 @@ pins:
       sha256: ad66da82ac13f163e424b1643f16c6dfcccc98b5966296b43e52d3cab04f84a8
   - name: dot-linux-amd64
     renovate: github-releases forkcloser/testbin
-    version: 0.5.1
+    version: 0.5.2
     url: https://github.com/forkcloser/testbin/releases/download/v${version}/graphviz-linux-amd64.tar.gz
     verify: github-attestation forkcloser/testbin forkcloser/testbin/.github/workflows/release.yaml
     digest:
@@ -117,7 +117,7 @@ pins:
       sha256: 8bfa333fd38e9f981e49a8cbe6a8065480ad598c564d25f48620f0145a0e2627
   - name: dot-linux-arm64
     renovate: github-releases forkcloser/testbin
-    version: 0.5.1
+    version: 0.5.2
     url: https://github.com/forkcloser/testbin/releases/download/v${version}/graphviz-linux-arm64.tar.gz
     verify: github-attestation forkcloser/testbin forkcloser/testbin/.github/workflows/release.yaml
     digest:
@@ -126,7 +126,7 @@ pins:
       sha256: 7073d899d8e152fcde5234ee3c3ec9b59c5356527d72c478540565dc060e7fd8
   - name: dot-darwin-arm64
     renovate: github-releases forkcloser/testbin
-    version: 0.5.1
+    version: 0.5.2
     url: https://github.com/forkcloser/testbin/releases/download/v${version}/graphviz-darwin-arm64.tar.gz
     verify: github-attestation forkcloser/testbin forkcloser/testbin/.github/workflows/release.yaml
     digest:
@@ -135,7 +135,7 @@ pins:
       sha256: 73b6f3f1ffec489a2cd29035086258050cb29e1de887b93afbe1a7cfd5b684a7
   - name: dot-windows-amd64
     renovate: github-releases forkcloser/testbin
-    version: 0.5.1
+    version: 0.5.2
     url: https://github.com/forkcloser/testbin/releases/download/v${version}/graphviz-windows-amd64.tar.gz
     verify: github-attestation forkcloser/testbin forkcloser/testbin/.github/workflows/release.yaml
     digest:
@@ -144,7 +144,7 @@ pins:
       sha256: bffb765a8449a580ba6c42fd13afb0ce7861dbc4f3bdbc3bcbe95cc1d59bb8ee
   - name: dot-windows-arm64
     renovate: github-releases forkcloser/testbin
-    version: 0.5.1
+    version: 0.5.2
     url: https://github.com/forkcloser/testbin/releases/download/v${version}/graphviz-windows-arm64.tar.gz
     verify: github-attestation forkcloser/testbin forkcloser/testbin/.github/workflows/release.yaml
     digest:
