@@ -12,9 +12,10 @@
 // A caller sequencing gvc's Layout, RenderData and FreeLayout itself renders
 // the graph the process laid out last and no other: a layout of any graph,
 // on any context and from any goroutine, takes its place, and a render of
-// the earlier one returns gvc.ErrNotLaidOutLast. Such a caller keeps other
-// layouts out between its Layout and its RenderData, or lays the graph out
-// again on that error. While a layout runs no graph can be rendered.
+// the earlier one returns gvc.ErrNotLaidOutLast. Such a caller makes its
+// calls inside gvc.Exclusive, which holds the module across them as Render
+// does and keeps the layouts of other goroutines out. While a layout runs
+// no graph can be rendered.
 //
 // A callback a render makes (a RenderEngine method, a FontLoader) runs
 // inside that call and may use the API on the same goroutine, within that
@@ -140,9 +141,15 @@ func (g *Graphviz) SetLayout(layout Layout) *Graphviz {
 // format and writes the result to w.
 //
 // An error that is gvc.ErrReported comes after the write: the render is
-// whole, and Graphviz reported an error on the way, a label it could not
-// read for one, as dot writes its output and exits 1. RenderImage returns
-// its image with such an error, and RenderFilename has written its file.
+// whole, and Graphviz reported an error on the way, during the layout (a
+// label it could not read, for one) or during the render. RenderImage
+// returns its image with such an error, and RenderFilename has written its
+// file.
+//
+// Graphviz's dot, from 16.1.2, renders nothing for a graph whose layout
+// reported an error. A caller that wants the same calls gvc's Layout,
+// RenderData and FreeLayout itself, inside gvc.Exclusive, and does not
+// render after a Layout that returns gvc.ErrReported.
 //
 // One render runs at a time in the process, and ctx is honoured until this
 // one starts: when ctx is done before its turn comes, Render returns ctx's

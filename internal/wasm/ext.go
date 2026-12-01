@@ -27,11 +27,17 @@ import (
 // token is the holder's. A call without one takes the mutex, or, when that
 // is held, asks which goroutine it is on (the slow path: a handle made
 // outside the callback, or real contention).
+//
+// The outermost call is the one made while no other is in progress: the one
+// a parked callback error belongs to. It is not always the one that took
+// the mutex: a caller's hold (Hold) takes it and is no call, and each call
+// made inside it is outermost in its turn, as it is alone.
 type reentrantLock struct {
 	mu     sync.Mutex
 	holder atomic.Int64              // the goroutine holding mu, 0 when none
-	token  atomic.Pointer[callToken] // the outermost call's token, nil when none
+	token  atomic.Pointer[callToken] // the token of the call in progress, nil when none
 	depth  int                       // the holder's nesting, touched only by the holder
+	inCall bool                      // a call is in progress; touched only by the holder
 }
 
 // callToken identifies one outermost call; a context carries a pointer to it.
@@ -62,21 +68,45 @@ func withToken(ctx context.Context, token *callToken) context.Context {
 
 // enter takes the lock for a call made under ctx and returns the context to
 // run it with, which carries the token, the matching leave, and whether
-// this is the outermost call: the one that acquired the lock, which is the
-// one a parked callback error belongs to.
+// this is the outermost call: the one a parked callback error belongs to.
 func (l *reentrantLock) enter(ctx context.Context) (context.Context, func(), bool) {
-	if tok := tokenOf(ctx); tok != nil && tok == l.token.Load() {
+	if l.inside(ctx) {
 		return ctx, func() {}, false
 	}
 
 	l.lock()
 
-	outermost := l.depth == 1
-	if outermost {
-		l.token.Store(new(callToken))
+	return l.begun(ctx)
+}
+
+// inside reports whether ctx carries the token of the call in progress: a
+// call made with it is that call's own, and takes nothing.
+func (l *reentrantLock) inside(ctx context.Context) bool {
+	tok := tokenOf(ctx)
+
+	return tok != nil && tok == l.token.Load()
+}
+
+// begun is the context and the leave of a call that has just taken the
+// lock, and whether it is the outermost: the one made while no other is in
+// progress, which mints the token.
+func (l *reentrantLock) begun(ctx context.Context) (context.Context, func(), bool) {
+	if l.inCall {
+		return withToken(ctx, l.token.Load()), l.unlock, false
 	}
 
-	return withToken(ctx, l.token.Load()), l.unlock, outermost
+	l.inCall = true
+	l.token.Store(new(callToken))
+
+	return withToken(ctx, l.token.Load()), l.ended, true
+}
+
+// ended is the leave of the outermost call: none is in progress after it,
+// and its token lets nothing in any more.
+func (l *reentrantLock) ended() {
+	l.inCall = false
+	l.token.Store(nil)
+	l.unlock()
 }
 
 // enterWaiting is enter for a call that honours its context: a caller that
@@ -85,31 +115,57 @@ func (l *reentrantLock) enter(ctx context.Context) (context.Context, func(), boo
 // what it runs inside its own call is the rest of that call, the frees
 // among it.
 func (l *reentrantLock) enterWaiting(ctx context.Context) (context.Context, entered, error) {
-	if tok := tokenOf(ctx); tok != nil && tok == l.token.Load() {
+	if l.inside(ctx) {
 		return ctx, entered{leave: func() {}}, nil
 	}
 
+	if err := l.take(ctx); err != nil {
+		return ctx, entered{}, err
+	}
+
+	ctx, leave, outermost := l.begun(ctx)
+
+	return ctx, entered{leave: leave, outermost: outermost}, nil
+}
+
+// take takes the lock, or one more level of it for the goroutine that holds
+// it, waiting no longer than ctx allows: enterWaiting's rule.
+func (l *reentrantLock) take(ctx context.Context) error {
 	current := goroutineID()
 	if l.holder.Load() == current {
 		l.depth++
 
-		return withToken(ctx, l.token.Load()), entered{leave: l.unlock}, nil
+		return nil
 	}
 
 	if err := ctx.Err(); err != nil {
 		//nolint:wrapcheck // the bare ctx.Err() is the cancellation contract: callers match it with errors.Is
-		return ctx, entered{}, err
+		return err
 	}
 
 	if err := l.wait(ctx); err != nil {
-		return ctx, entered{}, err
+		return err
 	}
 
 	l.holder.Store(current)
 	l.depth = 1
-	l.token.Store(new(callToken))
 
-	return withToken(ctx, l.token.Load()), entered{leave: l.unlock, outermost: true}, nil
+	return nil
+}
+
+// hold takes the lock for a caller's hold, which is no call: no token, and
+// the calls made inside it are each the outermost. Asked for from inside a
+// call, by a callback, it takes nothing: that call's stay is the hold.
+func (l *reentrantLock) hold(ctx context.Context) (func(), error) {
+	if l.inside(ctx) {
+		return func() {}, nil
+	}
+
+	if err := l.take(ctx); err != nil {
+		return nil, err
+	}
+
+	return l.unlock, nil
 }
 
 // entered is a call let into the module: what gives the lock back, and
@@ -344,6 +400,32 @@ func Exclusive(ctx context.Context, calls func(context.Context) error) error {
 	}
 
 	return errors.Join(err, mod.takeCallbackError())
+}
+
+// Hold runs calls with the module's lock held from start to end and no call
+// in progress: no other goroutine's call runs between the calls it makes,
+// and each of them is the outermost in its turn, with its own callbacks'
+// error and what Graphviz reported to it, as when it is made alone. That is
+// what tells it from Exclusive, which is one call: there the parked error
+// is the whole stay's, and the callbacks after it are skipped to its end.
+//
+// It honours ctx until calls starts, as Exclusive does, and from inside a
+// call (a callback) it runs calls whatever ctx says. calls is the caller's
+// own code: when it does not return (a panic, runtime.Goexit) the lock is
+// given back, and since no call is in progress nothing is left parked.
+func Hold(ctx context.Context, calls func() error) error {
+	if mod.mod == nil {
+		return mod.unavailable()
+	}
+
+	leave, err := mod.lock.hold(ctx)
+	if err != nil {
+		return err
+	}
+
+	defer leave()
+
+	return calls()
 }
 
 // Free frees the module memory at address, a handle's (WasmPtr) that a New
