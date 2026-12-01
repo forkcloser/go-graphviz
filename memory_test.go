@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"image/color"
 	"io"
 	"io/fs"
@@ -357,4 +358,77 @@ func TestLayoutOverALayoutLeavesNoMemory(t *testing.T) {
 	if err = c.FreeLayout(ctx, graph); err != nil {
 		t.Error(err)
 	}
+}
+
+// The images a graph names leave nothing in the module once another graph
+// is laid out, whatever their names: Graphviz keeps every image it has
+// sized, by name, for as long as the process lives, and a process whose
+// graphs name ever new files (one a request, a temporary name) grew by
+// about 134 bytes a name, without end. With an imagepath on the graph
+// Graphviz drops them at each layout and keeps their names, which grew it
+// the same way.
+func TestImageNamesLeaveNoMemory(t *testing.T) {
+	if !alone(t) {
+		return
+	}
+
+	ctx := t.Context()
+
+	const names = 3000
+
+	// Every name is a file there is: one the file system does not have is
+	// not sized, and kept nowhere.
+	data := encodePNG(t, solidImage(8, 8, color.RGBA{R: 255, A: 255}))
+	files := fstest.MapFS{}
+
+	for i := range 2 * (names + 1) {
+		files["pics/"+imageName(i)] = &fstest.MapFile{Data: data}
+	}
+
+	graphviz.SetFileSystem(files)
+	t.Cleanup(func() { graphviz.SetFileSystem(nil) })
+
+	g, err := graphviz.New(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { closeOrError(t, g.Close) })
+
+	next := 0
+
+	for name, dot := range map[string]string{
+		"a name with its directory": `digraph { a [shape=box label="" image="pics/%s"] }`,
+		"a name on the imagepath":   `digraph { imagepath="pics"; a [shape=box label="" image="%s"] }`,
+	} {
+		growth := memoryGrowth(names, func() {
+			graph, err := graphviz.ParseBytes(fmt.Appendf(nil, dot, imageName(next)))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			next++
+
+			var out bytes.Buffer
+			if err := g.Render(ctx, graph, graphviz.SVG, &out); err != nil {
+				t.Fatal(err)
+			}
+
+			if !bytes.Contains(out.Bytes(), []byte("<image")) {
+				t.Fatalf("%s: the image is not drawn: the test saw nothing", name)
+			}
+
+			closeOrError(t, graph.Close)
+		})
+
+		if growth != 0 {
+			t.Errorf("%s: memory grew %d KiB over %d graphs, each with an image of a new name",
+				name, growth/1024, names)
+		}
+	}
+}
+
+// imageName is the name of the i-th image file of a test.
+func imageName(i int) string {
+	return fmt.Sprintf("image-%06d.png", i)
 }
