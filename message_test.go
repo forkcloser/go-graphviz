@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"sync"
@@ -441,5 +442,69 @@ func TestAParseOrARenderInsideALayoutLeavesTheLayoutsError(t *testing.T) {
 		if err != nil {
 			t.Fatalf("a free from inside the layout returned %v, want nil", err)
 		}
+	}
+}
+
+// What Graphviz warns of once, a colour it does not know for one, it warns
+// of once a layout. It kept every such warning for as long as the instance
+// lived, as its dot does for a run: a graph that named a colour an earlier
+// graph had named was not warned about it, and each new name stayed in the
+// module, about 43 bytes of it.
+func TestWarningSaidOnceIsSaidAtEachLayout(t *testing.T) {
+	if !alone(t) {
+		return
+	}
+
+	ctx := t.Context()
+
+	var warnings bytes.Buffer
+
+	graphviz.SetWarningWriter(&warnings)
+	t.Cleanup(func() { graphviz.SetWarningWriter(nil) })
+
+	g, err := graphviz.New(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { closeOrError(t, g.Close) })
+
+	rendered := func(dot string) {
+		graph, parseErr := graphviz.ParseBytes([]byte(dot))
+		if parseErr != nil {
+			t.Fatal(parseErr)
+		}
+
+		if renderErr := g.Render(ctx, graph, graphviz.SVG, io.Discard); renderErr != nil {
+			t.Fatal(renderErr)
+		}
+
+		closeOrError(t, graph.Close)
+	}
+
+	const said = "Warning: nosuchcolour is not a known color.\n"
+
+	// Twice in the one graph: once for that graph. Then two graphs more.
+	for range 3 {
+		rendered(`digraph { a [color=nosuchcolour]; b [color=nosuchcolour] }`)
+	}
+
+	if got := warnings.String(); got != said+said+said {
+		t.Errorf("three graphs that name a colour Graphviz does not know were warned %q, want it three times", got)
+	}
+
+	graphviz.SetWarningWriter(nil)
+
+	const names = 3000
+
+	next := 0
+
+	growth := memoryGrowth(names, func() {
+		next++
+
+		rendered(fmt.Sprintf(`digraph { a [color="colour%d"] }`, next))
+	})
+	if growth != 0 {
+		t.Errorf("memory grew %d KiB over %d graphs, each with a colour of a new name", growth/1024, names)
 	}
 }
