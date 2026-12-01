@@ -40,7 +40,7 @@ wasm:
 converge: wasm
 
 # The oracle of the tests that compare the module with Graphviz itself: the
-# native dot forkcloser/testbin builds, unpatched, from the Graphviz release
+# native dot packcloser/graphviz builds, unpatched, from the Graphviz release
 # the module is built from, pinned per platform in pins.yaml (dot-<os>-<arch>)
 # and verified against its digest. It lands in build/oracle/graphviz-<os>-<arch>,
 # where the tests look for it, and nowhere else. A platform with no pin gets
