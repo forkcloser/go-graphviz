@@ -256,6 +256,36 @@ rm -f "${gvlayout}.orig"
   exit 1
 }
 
+# A context keeps every font it has met, by name, colour, style and size
+# together, in a table it frees with itself (textfont_dt, lib/common/
+# textspan.c), and each text points at its entry while its graph is laid
+# out: one run for Graphviz's dot, the life of an instance here, which grew
+# by an entry for every new font or size a graph set a text in. A layout's
+# texts are sized and drawn through those entries, so layouts.patch keeps
+# with each layout the context that made it, and gvFreeLayout empties a
+# context's table when it frees the last layout that context made: the
+# table is the context's own, whatever context the free is given. A context
+# can be freed before its layouts are, and its table with it: gvFreeContext
+# says so (gvlayout_context_gone), and those layouts have no context to
+# look for.
+grep -q 'made_one(made_by)' "${gvlayout}" || {
+  echo "gvlayout.c: layouts.patch does not keep a layout's context" >&2
+  exit 1
+}
+sed -i.orig 's/ void emit_once_reset(void);$/& void gvlayout_context_gone(const GVC_t *gvc);/' "${gvcproc}"
+rm -f "${gvcproc}.orig"
+grep -q 'void emit_once_reset(void); void gvlayout_context_gone(const GVC_t \*gvc);$' "${gvcproc}" || {
+  echo "gvcproc.h: the declaration of the layout's start is not where this fix expects it" >&2
+  exit 1
+}
+gvcontext="${gv}/lib/gvc/gvcontext.c"
+sed -i.orig 's/^    emit_once_reset();$/    gvlayout_context_gone(gvc); emit_once_reset();/' "${gvcontext}"
+rm -f "${gvcontext}.orig"
+[ "$(grep -c '^    gvlayout_context_gone(gvc); emit_once_reset();$' "${gvcontext}")" = 1 ] || {
+  echo "gvcontext.c: gvFreeContext does not begin as this fix expects" >&2
+  exit 1
+}
+
 # Graphviz's lib/neatogen has sources for optional engines (ipsep, the vpsc
 # constraint solver) that the configure flags upstream used excluded; the
 # list below is the engine set the original container build compiled.
