@@ -508,3 +508,137 @@ func TestWarningSaidOnceIsSaidAtEachLayout(t *testing.T) {
 		t.Errorf("memory grew %d KiB over %d graphs, each with a colour of a new name", growth/1024, names)
 	}
 }
+
+// A shape Graphviz does not know is drawn as a box, and a layout is warned
+// of its name, once. Graphviz kept what it makes of every such name for as
+// long as the process lived, as its dot does for a run: a graph that gave a
+// name an earlier graph had given was not warned of it, and each new name
+// stayed in the module, about 44 bytes of it. It is now kept while a node of
+// a layout is drawn by it, and each layout is warned.
+func TestUnknownShapeIsWarnedOfAtEachLayout(t *testing.T) {
+	if !alone(t) {
+		return
+	}
+
+	ctx := t.Context()
+
+	var warnings bytes.Buffer
+
+	graphviz.SetWarningWriter(&warnings)
+	t.Cleanup(func() { graphviz.SetWarningWriter(nil) })
+
+	g, err := graphviz.New(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { closeOrError(t, g.Close) })
+
+	parsed := func(dot string) *graphviz.Graph {
+		graph, parseErr := graphviz.ParseBytes([]byte(dot))
+		if parseErr != nil {
+			t.Fatal(parseErr)
+		}
+
+		return graph
+	}
+
+	const said = "Warning: using box for unknown shape nosuchshape\n"
+
+	// Twice in the one graph: once for that graph. Then two graphs more.
+	for range 3 {
+		graph := parsed(`digraph { a [shape=nosuchshape]; b [shape=nosuchshape] }`)
+
+		if renderErr := g.Render(ctx, graph, graphviz.SVG, io.Discard); renderErr != nil {
+			t.Fatal(renderErr)
+		}
+
+		closeOrError(t, graph.Close)
+	}
+
+	if got := warnings.String(); got != said+said+said {
+		t.Errorf("three graphs that give a shape Graphviz does not know were warned %q, want it three times", got)
+	}
+
+	// Two layouts at once share what Graphviz made of the name. The second
+	// is warned as the first was, and is drawn after the first is freed:
+	// the name is kept for the nodes still drawn by it. The graphs parsed
+	// in between take the memory the first layout gave back.
+	warnings.Reset()
+
+	c, err := gvc.New(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { closeOrError(t, c.Close) })
+
+	first := parsed(`digraph { a [shape=nosuchshape] }`)
+	second := parsed(`digraph { a [shape=nosuchshape]; b [shape=nosuchshape] }`)
+
+	t.Cleanup(func() {
+		closeOrError(t, first.Close)
+		closeOrError(t, second.Close)
+	})
+
+	var drawn bytes.Buffer
+
+	for _, step := range []func() error{
+		func() error { return c.Layout(ctx, first, "dot") },
+		func() error { return c.Layout(ctx, second, "neato") },
+		func() error { return c.FreeLayout(ctx, first) },
+		func() error {
+			for i := range 64 {
+				other := parsed(fmt.Sprintf(`digraph { n%d [label="l%d", shape="s%d"] }`, i, i, i))
+
+				t.Cleanup(func() { closeOrError(t, other.Close) })
+			}
+
+			return nil
+		},
+		func() error { return c.RenderData(ctx, second, "svg", &drawn) },
+		func() error { return c.FreeLayout(ctx, second) },
+	} {
+		if stepErr := step(); stepErr != nil {
+			t.Fatal(stepErr)
+		}
+	}
+
+	if got := warnings.String(); got != said+said {
+		t.Errorf("two layouts at once of graphs that give the shape were warned %q, want it twice", got)
+	}
+
+	if boxes := strings.Count(drawn.String(), "<polygon"); boxes != 3 {
+		t.Errorf("the second graph has %d polygons, want its page and two boxes:\n%s", boxes, drawn.String())
+	}
+
+	graphviz.SetWarningWriter(nil)
+
+	const names = 3000
+
+	next := 0
+
+	// dot frees a node's layout itself, the other engines through one
+	// function, and fdp lays out copies of the nodes.
+	for _, engine := range []graphviz.Layout{graphviz.DOT, graphviz.NEATO, graphviz.FDP} {
+		g.SetLayout(engine)
+
+		growth := memoryGrowth(names, func() {
+			next++
+
+			graph := parsed(fmt.Sprintf(`digraph { a [shape="shape%d"]; b [shape="shape%d"] }`, next, next))
+
+			if renderErr := g.Render(ctx, graph, graphviz.SVG, io.Discard); renderErr != nil {
+				t.Fatal(renderErr)
+			}
+
+			closeOrError(t, graph.Close)
+		})
+		if growth != 0 {
+			t.Errorf(
+				"%s: memory grew %d KiB over %d graphs, each with a shape of a new name",
+				engine, growth/1024, names,
+			)
+		}
+	}
+}
