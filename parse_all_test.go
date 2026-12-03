@@ -274,6 +274,10 @@ func TestParseAllIsNotSlowedByBraces(t *testing.T) {
 // graph, by an error, by a caller that stops before the end, or by a loop
 // body that panics.
 func TestParseAllLeavesNoMemory(t *testing.T) {
+	if !alone(t) {
+		return
+	}
+
 	text := []byte(strings.Repeat("digraph { a -> b } ", 3) + strings.Repeat("// padding\n", 200))
 	failing := append([]byte("digraph { a } digraph { b -> }\n"), text...)
 

@@ -65,6 +65,10 @@ func TestVersionIsTheModulesOwn(t *testing.T) {
 // Asking for the version leaves nothing in the module: the context the
 // bridge makes for the question is freed, and so is the string's wrapper.
 func TestVersionLeavesNoMemory(t *testing.T) {
+	if !alone(t) {
+		return
+	}
+
 	growth := memoryGrowth(20000, func() {
 		if _, err := graphviz.Version(); err != nil {
 			t.Fatal(err)
