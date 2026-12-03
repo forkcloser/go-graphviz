@@ -11,6 +11,7 @@ import (
 	"os"
 	"regexp"
 	"runtime/debug"
+	"strings"
 	"sync"
 	"testing"
 	"testing/fstest"
@@ -481,5 +482,121 @@ func TestFontsLeaveNoMemory(t *testing.T) {
 		if growth != 0 {
 			t.Errorf("%s: memory grew %d KiB over %d graphs, each with a new one", name, growth/1024, fonts)
 		}
+	}
+}
+
+// fdp gives a layout up when a node is in two clusters, neither inside the
+// other, and reports it. What it had built by then went nowhere: about
+// 14 KiB a layout for three nodes, more when the node is found inside a
+// cluster, where the levels above had built theirs too. The layout given up
+// leaves nothing once it is freed, and the next graph is laid out as ever.
+func TestFdpLayoutGivenUpLeavesNoMemory(t *testing.T) {
+	if !alone(t) {
+		return
+	}
+
+	ctx := t.Context()
+
+	const layouts = 300
+
+	c, err := gvc.New(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { closeOrError(t, c.Close) })
+
+	for name, dot := range map[string]string{
+		"at the root": `digraph {
+  subgraph cluster_a { n0; n1 }
+  subgraph cluster_b { n0; n2 }
+  n0 -> n1 -> n2
+}`,
+		"inside a cluster": `digraph {
+  subgraph cluster_o {
+    subgraph cluster_a { n0; n1 }
+    subgraph cluster_b { n0; n2 }
+    n3
+  }
+  subgraph cluster_p { n4; n5 }
+  n0 -> n1 -> n2 -> n3 -> n4 -> n5
+}`,
+	} {
+		growth := memoryGrowth(layouts, func() {
+			graph, parseErr := graphviz.ParseBytes([]byte(dot))
+			if parseErr != nil {
+				t.Fatal(parseErr)
+			}
+
+			layoutErr := c.Layout(ctx, graph, "fdp")
+			if !errors.Is(layoutErr, gvc.ErrReported) ||
+				!strings.Contains(layoutErr.Error(), "is contained in two non-comparable clusters") {
+				t.Fatalf("%s: the layout returned %v, want the two clusters reported", name, layoutErr)
+			}
+
+			if freeErr := c.FreeLayout(ctx, graph); freeErr != nil {
+				t.Fatal(freeErr)
+			}
+
+			closeOrError(t, graph.Close)
+		})
+		if growth != 0 {
+			t.Errorf("%s: memory grew %d KiB over %d layouts fdp gave up", name, growth/1024, layouts)
+		}
+	}
+
+	// The layout given up leaves Graphviz's scale of input positions as it
+	// found it: left as the graph given up had it, it was the scale of
+	// every graph laid out after, whatever that graph's own.
+	pinned := func() string {
+		graph, parseErr := graphviz.ParseBytes(
+			[]byte(`graph { a [pos="72,72!"]; b [pos="216,72!"]; c [pos="72,216!"]; a -- b -- c }`),
+		)
+		if parseErr != nil {
+			t.Fatal(parseErr)
+		}
+
+		t.Cleanup(func() { closeOrError(t, graph.Close) })
+
+		if layoutErr := c.Layout(ctx, graph, "neato"); layoutErr != nil {
+			t.Fatal(layoutErr)
+		}
+
+		var out bytes.Buffer
+		if renderErr := c.RenderData(ctx, graph, "svg", &out); renderErr != nil {
+			t.Fatal(renderErr)
+		}
+
+		if freeErr := c.FreeLayout(ctx, graph); freeErr != nil {
+			t.Fatal(freeErr)
+		}
+
+		return out.String()
+	}
+
+	before := pinned()
+
+	scaled, err := graphviz.ParseBytes([]byte(`digraph {
+  inputscale=36
+  subgraph cluster_a { n0; n1 }
+  subgraph cluster_b { n0; n2 }
+  n0 -> n1 -> n2
+}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { closeOrError(t, scaled.Close) })
+
+	if err = c.Layout(ctx, scaled, "fdp"); !errors.Is(err, gvc.ErrReported) {
+		t.Fatalf("the layout returned %v, want the two clusters reported", err)
+	}
+
+	if err = c.FreeLayout(ctx, scaled); err != nil {
+		t.Fatal(err)
+	}
+
+	if after := pinned(); after != before {
+		t.Error("a graph with pinned nodes is laid out by neato at another scale after a layout fdp gave up")
 	}
 }
