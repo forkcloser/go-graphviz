@@ -337,7 +337,8 @@ func TestLayoutFromACallbackLeavesTheOuterGraphWhole(t *testing.T) {
 
 // What is kept for the layouts there are goes with the last of them, when
 // they overlap too: two graphs laid out, the second drawn, both freed, each
-// with an image of a new name, and the module is no larger for it.
+// with an image of a new name, or a text in a font of a new name, and the
+// module is no larger for it.
 func TestLayoutsAtOnceLeaveNoMemory(t *testing.T) {
 	if !alone(t) {
 		return
@@ -364,45 +365,114 @@ func TestLayoutsAtOnceLeaveNoMemory(t *testing.T) {
 
 	t.Cleanup(func() { closeOrError(t, c.Close) })
 
+	for _, kept := range []struct {
+		what, dot, drawn string
+	}{
+		{"an image of a new name", `digraph { a [shape=box label="" image="pics/%s"] }`, "<image"},
+		{"a font of a new name", `digraph { a [fontname="Font %s" label="x"] }`, "<text"},
+	} {
+		next := 0
+
+		growth := memoryGrowth(rounds, func() {
+			var graphs [2]*graphviz.Graph
+
+			for i := range graphs {
+				graph, parseErr := graphviz.ParseBytes(fmt.Appendf(nil, kept.dot, imageName(next)))
+				if parseErr != nil {
+					t.Fatal(parseErr)
+				}
+
+				next++
+				graphs[i] = graph
+
+				if layoutErr := c.Layout(ctx, graph, "dot"); layoutErr != nil {
+					t.Fatal(layoutErr)
+				}
+			}
+
+			var out bytes.Buffer
+			if renderErr := c.RenderData(ctx, graphs[1], "svg", &out); renderErr != nil {
+				t.Fatal(renderErr)
+			}
+
+			if !bytes.Contains(out.Bytes(), []byte(kept.drawn)) {
+				t.Fatalf("%s is not drawn: the test saw nothing", kept.what)
+			}
+
+			for _, graph := range graphs {
+				if freeErr := c.FreeLayout(ctx, graph); freeErr != nil {
+					t.Fatal(freeErr)
+				}
+
+				closeOrError(t, graph.Close)
+			}
+		})
+		if growth != 0 {
+			t.Errorf("memory grew %d KiB over %d rounds of two layouts at once, each with %s",
+				growth/1024, rounds, kept.what)
+		}
+	}
+}
+
+// A context's fonts go with the last layout that context made, whichever
+// context frees it and whatever layouts other contexts still have: two
+// contexts, a layout on each at once, a font of a new name on the first at
+// each round, and the second's layout always the last to be freed.
+func TestAContextsFontsGoWithItsOwnLastLayout(t *testing.T) {
+	if !alone(t) {
+		return
+	}
+
+	ctx := t.Context()
+
+	const rounds = 3000
+
+	var contexts [2]*gvc.Context
+
+	for i := range contexts {
+		c, err := gvc.New(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		t.Cleanup(func() { closeOrError(t, c.Close) })
+
+		contexts[i] = c
+	}
+
 	next := 0
 
 	growth := memoryGrowth(rounds, func() {
+		next++
+
 		var graphs [2]*graphviz.Graph
 
-		for i := range graphs {
-			graph, parseErr := graphviz.ParseBytes(fmt.Appendf(nil,
-				`digraph { a [shape=box label="" image="pics/%s"] }`, imageName(next)))
-			if parseErr != nil {
-				t.Fatal(parseErr)
+		for i, dot := range []string{
+			fmt.Sprintf(`digraph { a [fontname="Font %d" label="x"] }`, next),
+			`digraph { b [label="y"] }`,
+		} {
+			graph, err := graphviz.ParseBytes([]byte(dot))
+			if err != nil {
+				t.Fatal(err)
 			}
 
-			next++
 			graphs[i] = graph
 
-			if layoutErr := c.Layout(ctx, graph, "dot"); layoutErr != nil {
-				t.Fatal(layoutErr)
+			if err = contexts[i].Layout(ctx, graph, "dot"); err != nil {
+				t.Fatal(err)
 			}
 		}
 
-		var out bytes.Buffer
-		if renderErr := c.RenderData(ctx, graphs[1], "svg", &out); renderErr != nil {
-			t.Fatal(renderErr)
-		}
-
-		if !bytes.Contains(out.Bytes(), []byte("<image")) {
-			t.Fatal("the image is not drawn: the test saw nothing")
-		}
-
-		for _, graph := range graphs {
-			if freeErr := c.FreeLayout(ctx, graph); freeErr != nil {
-				t.Fatal(freeErr)
+		for i, graph := range graphs {
+			if err := contexts[i].FreeLayout(ctx, graph); err != nil {
+				t.Fatal(err)
 			}
 
 			closeOrError(t, graph.Close)
 		}
 	})
 	if growth != 0 {
-		t.Errorf("memory grew %d KiB over %d rounds of two layouts at once, each with an image of a new name",
+		t.Errorf("memory grew %d KiB over %d rounds, each with a font of a new name on the first of two contexts",
 			growth/1024, rounds)
 	}
 }

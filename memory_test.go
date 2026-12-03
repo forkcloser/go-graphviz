@@ -432,3 +432,54 @@ func TestImageNamesLeaveNoMemory(t *testing.T) {
 func imageName(i int) string {
 	return fmt.Sprintf("image-%06d.png", i)
 }
+
+// The fonts a graph's texts are set in leave nothing in the module once
+// its layout is freed and no other is left: a context keeps every font it
+// has met, by name, colour, style and size together, until it is closed,
+// and an instance that lives as long as its process grew by an entry for
+// every new one: about 87 bytes for a new name or a new size, twice that
+// from an HTML label.
+func TestFontsLeaveNoMemory(t *testing.T) {
+	if !alone(t) {
+		return
+	}
+
+	ctx := t.Context()
+
+	const fonts = 3000
+
+	g, err := graphviz.New(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { closeOrError(t, g.Close) })
+
+	next := 0
+
+	for name, dot := range map[string]string{
+		"a font name":                    `digraph { a [fontname="Font %d"] }`,
+		"a font size":                    `digraph { a [fontsize="%d.5"] }`,
+		"a font name in an HTML label":   `digraph { a [label=<<font face="Face %d">x</font>>] }`,
+		"a font colour in an HTML label": `digraph { a [label=<<font color="#%06x">x</font>>] }`,
+	} {
+		growth := memoryGrowth(fonts, func() {
+			next++
+
+			graph, err := graphviz.ParseBytes(fmt.Appendf(nil, dot, next))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if err := g.Render(ctx, graph, graphviz.SVG, io.Discard); err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+
+			closeOrError(t, graph.Close)
+		})
+
+		if growth != 0 {
+			t.Errorf("%s: memory grew %d KiB over %d graphs, each with a new one", name, growth/1024, fonts)
+		}
+	}
+}
