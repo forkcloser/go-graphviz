@@ -398,6 +398,41 @@ done
   exit 1
 }
 
+# fdp gives a layout up when a node is in two clusters, neither inside the
+# other, and returned from where it found out with what it had built: the
+# graph it derives for the level it is laying out, and, when the node is
+# found inside a cluster, the graph and the components of each level above.
+# About 14 KiB stayed in the module for each such layout of a three-node
+# graph. Each return frees what its level built, as the end of the function
+# does. fdp_layout, returning on the same failure, left Graphviz's scale of
+# input positions (PSinputscale) as this graph had it for whatever is laid
+# out next: it puts it back as it does when a layout succeeds.
+fdp_layout="${gv}/lib/fdpgen/layout.c"
+sed -i.orig 's/^        return NULL;$/        freeDerivedGraph(dg, \&(graphs_t){0}); return NULL;/' "${fdp_layout}"
+rm -f "${fdp_layout}.orig"
+[ "$(grep -c '^        freeDerivedGraph(dg, &(graphs_t){0}); return NULL;$' "${fdp_layout}")" = 1 ] || {
+  echo "fdpgen/layout.c: deriveGraph does not give up where this fix expects" >&2
+  exit 1
+}
+sed -i.orig 's/^          return r;$/          freeDerivedGraph(dg, \&cc); LIST_FREE(\&cc); return r;/' "${fdp_layout}"
+rm -f "${fdp_layout}.orig"
+[ "$(grep -c '^          freeDerivedGraph(dg, &cc); LIST_FREE(&cc); return r;$' "${fdp_layout}")" = 1 ] || {
+  echo "fdpgen/layout.c: layout does not return a cluster's failure where this fix expects" >&2
+  exit 1
+}
+sed -i.orig 's/^  if (fdpLayout(g) != 0) {$/& PSinputscale = save_scale;/' "${fdp_layout}"
+rm -f "${fdp_layout}.orig"
+[ "$(grep -c '^  if (fdpLayout(g) != 0) { PSinputscale = save_scale;$' "${fdp_layout}")" = 1 ] || {
+  echo "fdpgen/layout.c: fdp_layout does not return on a failed layout where this fix expects" >&2
+  exit 1
+}
+# Every way out of deriveGraph and of layout is one of these, the two that
+# were there (a level that has no graph, the end) or the function's end.
+[ "$(grep -c 'return NULL;\|return -1;\|return r;' "${fdp_layout}")" = 6 ] || {
+  echo "fdpgen/layout.c: a return this fix does not know" >&2
+  exit 1
+}
+
 # A sixth: sfdp calls remove_overlap at the end of every layout, with the
 # node sizes when prism is to remove overlaps and with none otherwise. The
 # function begins by returning when it has no sizes. Built without a
