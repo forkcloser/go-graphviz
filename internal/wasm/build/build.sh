@@ -236,6 +236,26 @@ grep -q 'go-graphviz: the graphs that have a layout' "${gvlayout}" || {
   exit 1
 }
 
+# What Graphviz warns of once, a colour it does not know for one, it keeps
+# (emit_once, lib/common/emit.c) until its context is freed, so that a run of
+# its dot says it one time. Here a context lives as long as its instance: a
+# graph that named a colour an earlier graph had named was not warned, and
+# every message stayed in the module. gvLayoutJobs forgets them when a layout
+# begins, so each graph is warned, once. gvcproc.h gets the declaration, the
+# one common/render.h has, which gvlayout.c does not include.
+sed -i.orig 's/ void gvusershape_no_layout_left(void);$/& void emit_once_reset(void);/' "${gvcproc}"
+rm -f "${gvcproc}.orig"
+grep -q 'void gvusershape_no_layout_left(void); void emit_once_reset(void);$' "${gvcproc}" || {
+  echo "gvcproc.h: the declaration of the layout's start is not where this fix expects it" >&2
+  exit 1
+}
+sed -i.orig 's/^    int rc; gvusershape_layout_begins();$/& emit_once_reset();/' "${gvlayout}"
+rm -f "${gvlayout}.orig"
+[ "$(grep -c '^    int rc; gvusershape_layout_begins(); emit_once_reset();$' "${gvlayout}")" = 1 ] || {
+  echo "gvlayout.c: gvLayoutJobs does not start as this fix expects" >&2
+  exit 1
+}
+
 # Graphviz's lib/neatogen has sources for optional engines (ipsep, the vpsc
 # constraint solver) that the configure flags upstream used excluded; the
 # list below is the engine set the original container build compiled.
