@@ -247,10 +247,31 @@ context a caller holds lives in the one that trapped.
 
 A render during which Graphviz reports an error and goes on, a record or an
 HTML label it cannot read for one, is written whole, and `Render` then returns
-that error, a `gvc.ErrReported`: what `dot` does when it writes its output and
-exits 1. `RenderImage` returns its image with it, and `RenderFilename` has
-written its file. Any other error of Graphviz's is a render that failed, with
-nothing written.
+that error, a `gvc.ErrReported`. `RenderImage` returns its image with it, and
+`RenderFilename` has written its file. Any other error of Graphviz's is a
+render that failed, with nothing written.
+
+Graphviz's `dot`, from 16.1.2, renders nothing for a graph whose layout
+reported an error, as it does for a label, and still writes a rendering it
+reported an error during. A program that wants the same lays out and renders
+in two calls, held together so that no other goroutine's layout comes between
+them:
+
+```go
+err := gvc.Exclusive(ctx, func() (err error) {
+	// A layout that reported an error is on the graph, to free like any other.
+	defer func() { err = errors.Join(err, c.FreeLayout(ctx, graph)) }()
+
+	if err := c.Layout(ctx, graph, "dot"); err != nil {
+		return err // a gvc.ErrReported among them: laid out, and not rendered
+	}
+
+	return c.RenderData(ctx, graph, "svg", &out)
+})
+```
+
+`c` is a `gvc.Context` (`gvc.New`). `gvc.Exclusive` is also how one layout is
+rendered in several formats.
 What Graphviz only warns of goes to the writer `SetWarningWriter` names.
 
 # License

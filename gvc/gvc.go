@@ -101,6 +101,35 @@ func (c *Context) Close() error {
 	})
 }
 
+// Exclusive runs calls with the module held, from before calls starts
+// until it returns: no call of another goroutine into Graphviz, on any
+// context or graph, runs between the calls it makes. The graphviz
+// package's Render, RenderImage and RenderFilename hold the module the same
+// way, from their layout to its free.
+//
+// It is for a caller that sequences Layout, RenderData and FreeLayout
+// itself, to look at the layout's error before it renders, or to render
+// one layout in several formats: Graphviz renders the graph it laid out
+// last and no other (ErrNotLaidOutLast), and inside Exclusive no other
+// goroutine's layout comes between a Layout and the renders after it.
+// Each call made inside returns what it returns alone.
+//
+// calls runs on the goroutine that called Exclusive. The calls it makes
+// from that goroutine are let in, with whatever context, another Exclusive
+// among them. A call made from any other goroutine waits until calls has
+// returned, one made from a goroutine that calls itself started included:
+// calls must not wait for such a goroutine, which would wait for calls in
+// turn, for good. While calls runs, nothing else in the process is parsed,
+// laid out, rendered or freed: it is to do its calls and return. When it
+// does not return, on a panic, the module is given back all the same.
+//
+// ctx is honoured until calls starts: when it is done before the module is
+// free, Exclusive returns its error and calls does not run. Made from
+// inside another Exclusive or a callback, calls runs whatever ctx says.
+func Exclusive(ctx context.Context, calls func() error) error {
+	return wasm.Hold(ctx, calls)
+}
+
 // Layout lays the graph out with the named engine. It first returns the
 // error a typed setter met on the graph (cgraph.Graph.Err), if one did: the
 // graph does not hold what the program set.
@@ -115,7 +144,8 @@ func (c *Context) Close() error {
 // needs no FreeLayout between the two.
 //
 // The graph a Layout lays out is the one the process can render, until the
-// next Layout of any graph on any context: see ErrNotLaidOutLast.
+// next Layout of any graph on any context: see ErrNotLaidOutLast, and
+// Exclusive, which keeps the layouts of other goroutines out.
 //
 // ctx is honoured until the layout starts: when it is done before the
 // module is free for this call, Layout returns its error and lays nothing
@@ -471,8 +501,13 @@ var ErrClosed = errors.New("graphviz context is closed")
 // ErrReported marks the error of a call that did all it was asked while
 // Graphviz reported an error on the way, a label it could not read for one:
 // the layout is on the graph, the render is written, the image is returned,
-// the file is there, as dot writes its output and exits 1. The error is a
-// cgraph.ErrGraphviz too, with the message Graphviz reported.
+// the file is there. The error is a cgraph.ErrGraphviz too, with the message
+// Graphviz reported.
+//
+// Graphviz's library goes on in the same way, and what to do with the
+// result is its caller's. Its dot command writes a rendering it reported an
+// error during, and, from 16.1.2, renders nothing for a graph whose layout
+// reported one; its status is 1 for both.
 var ErrReported = errors.New("reported, and the call went on to its end")
 
 // ErrNotLaidOutLast is returned by a render of a graph that is not the one
@@ -483,7 +518,8 @@ var ErrReported = errors.New("reported, and the call went on to its end")
 //
 // The graph keeps its layout, to free. Laid out again, which frees that
 // layout first, it is the one to render. After a layout that failed there
-// is no graph to render.
+// is no graph to render. Inside Exclusive, no other goroutine's layout
+// takes a graph's place.
 var ErrNotLaidOutLast = errors.New("the graph is not the one laid out last")
 
 // laidOutLast is the root, by its address in the module, of the graph laid
