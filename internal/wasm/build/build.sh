@@ -171,11 +171,14 @@ grep -q 'go-graphviz: the canvas size of each of the three WebP layouts' "${user
 # Another in that file: Graphviz sizes an image once, by name, and keeps the size for as
 # long as the process lives, which for its dot is one run and here is every
 # layout the module ever does: a file that changed between two layouts kept
-# the size it had at the first. image-size.patch counts layouts and sizes an
-# image again when its size is of another layout, once a layout and not once
-# a node. gvLayoutJobs, which every layout goes through, does the counting.
-# The patch is applied to gvusershape.c as webp-size.patch left it, by
-# digest, for the reason above.
+# the size it had at the first, and every name a graph ever gave an image
+# stayed in the module. image-size.patch counts layouts and sizes an image
+# again when its size is of another layout, once a layout and not once a
+# node; gvLayoutJobs, which every layout goes through, does the counting. It
+# frees an image's name with the image, which Graphviz leaves behind, and
+# closes the dictionary when no layout is left (below). The patch is applied
+# to gvusershape.c as webp-size.patch left it, by digest, for the reason
+# above.
 image_size_base=046997239f311a80c3c8e49e1d5f149d7536ca87c241b431f15165e00bc33a9e
 echo "${image_size_base}  ${usershape}" | sha256sum -c - > /dev/null || {
   echo "gvusershape.c: not the file image-size.patch was written against; recheck the patch for this Graphviz" >&2
@@ -187,9 +190,9 @@ grep -q 'go-graphviz: an image is sized once a layout' "${usershape}" || {
   exit 1
 }
 gvcproc="${gv}/lib/gvc/gvcproc.h"
-sed -i.orig 's/^    usershape_t \*gvusershape_find(const char \*name);$/& void gvusershape_layout_begins(void);/' "${gvcproc}"
+sed -i.orig 's/^    usershape_t \*gvusershape_find(const char \*name);$/& void gvusershape_layout_begins(void); void gvusershape_no_layout_left(void);/' "${gvcproc}"
 rm -f "${gvcproc}.orig"
-grep -q 'void gvusershape_layout_begins(void);$' "${gvcproc}" || {
+grep -q 'void gvusershape_layout_begins(void); void gvusershape_no_layout_left(void);$' "${gvcproc}" || {
   echo "gvcproc.h: gvusershape_find is not declared as this fix expects" >&2
   exit 1
 }
@@ -198,6 +201,38 @@ sed -i.orig 's/^    int rc;$/& gvusershape_layout_begins();/' "${gvlayout}"
 rm -f "${gvlayout}.orig"
 [ "$(grep -c '^    int rc; gvusershape_layout_begins();$' "${gvlayout}")" = 1 ] || {
   echo "gvlayout.c: gvLayoutJobs does not look like the one this fix is for" >&2
+  exit 1
+}
+
+# What Graphviz keeps for the life of the process can go when no layout is
+# left, and not before: a layout is drawn, and freed, from what was kept for
+# it, and more than one can be alive. Two subgraphs of one root are laid out
+# in turn and the first rendered; a callback of a layout or of a render lays
+# another graph out. So layouts.patch has gvlayout.c keep the graphs that
+# have a layout, from where gvLayoutJobs makes one to where gvFreeLayout
+# frees it, and gvFreeLayout empties what is kept when it frees the last.
+# The images are the first of these. The graphs are kept themselves, and
+# not counted by what is on them: gvLayoutJobs leaves the drawing of a
+# subgraph on its root, which has no layout for it. That pointer stayed on
+# the root once the subgraph's layout was freed, and freeing the root freed
+# the drawing again: gvFreeLayout takes it off the root as it frees it. A
+# graph closed with its layout on is never freed, and what is kept then
+# stays, as it did. The patch is applied to gvlayout.c as the edit above
+# left it, by digest.
+layouts_base=7af66a6903668e97c988dd6cd70a3841e0ad76930f91c37c70b3374cffba0454
+echo "${layouts_base}  ${gvlayout}" | sha256sum -c - > /dev/null || {
+  echo "gvlayout.c: not the file layouts.patch was written against; recheck the patch for this Graphviz" >&2
+  exit 1
+}
+(cd "${gv}" && patch -p0 -N) < "${here}/layouts.patch"
+grep -q 'go-graphviz: the graphs that have a layout' "${gvlayout}" || {
+  echo "gvlayout.c: layouts.patch did not apply" >&2
+  exit 1
+}
+# gvevent.c frees a drawing too, for a window that reads another file, which
+# no device of this module is.
+[ "$(grep -rl 'graph_init(\|graph_cleanup(' "${gv}/lib" | sort | tr '\n' ' ')" = "${gv}/lib/common/input.c ${gv}/lib/common/render.h ${gv}/lib/gvc/gvevent.c ${gv}/lib/gvc/gvlayout.c " ] || {
+  echo "a layout's drawing is made or freed in a file this fix does not know" >&2
   exit 1
 }
 
