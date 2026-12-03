@@ -14,6 +14,10 @@ import (
 // had open stayed in the module for good, about 175 KiB for clusters nested
 // 4000 deep.
 func TestAbandonedParseLeavesNoMemory(t *testing.T) {
+	if !alone(t) {
+		return
+	}
+
 	const depth = 4000
 
 	var source strings.Builder

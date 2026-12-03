@@ -7,20 +7,60 @@ import (
 	"image/color"
 	"io"
 	"io/fs"
+	"os"
+	"regexp"
 	"runtime/debug"
 	"sync"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/forkcloser/go-graphviz"
 	"github.com/forkcloser/go-graphviz/gvc"
 	"github.com/forkcloser/go-graphviz/internal/wasm"
 )
 
+// aloneEnv names, in the process a test runs in by itself, that test.
+const aloneEnv = "GO_GRAPHVIZ_TEST_ALONE"
+
+// aloneDeadline is what a test may take in its own process: thousands of
+// renders, under the race detector, on the slowest runner.
+const aloneDeadline = 8 * time.Minute
+
+// alone runs the calling test in a process of its own, and reports whether
+// this process is that one: a test that measures the module's memory begins
+// with `if !alone(t) { return }`. The module is one for the process and its
+// memory never shrinks, so after other tests it has room to spare, which
+// takes what a call leaks: memoryGrowth then sees no growth, and the test
+// passes over the leak it is there for.
+func alone(t *testing.T) bool {
+	t.Helper()
+
+	if os.Getenv(aloneEnv) == t.Name() {
+		return true
+	}
+
+	cmd := childWithin(t, aloneDeadline, os.Args[0], "-test.run=^"+regexp.QuoteMeta(t.Name())+"$", "-test.v")
+
+	cmd.Env = append(os.Environ(), aloneEnv+"="+t.Name())
+
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Errorf("in a process of its own: %v\n%s", err, out)
+	}
+
+	return false
+}
+
 // memoryGrowth runs op n times after a warm-up and returns how far the
 // module's memory grew. Memory grows in 64 KiB pages and never shrinks, so
-// a leak of a few dozen bytes a call shows after a few thousand calls.
+// a leak of a few dozen bytes a call shows after a few thousand calls, in a
+// module that has no room to spare: memoryGrowth is for a test that runs
+// alone, and stops one that does not.
 func memoryGrowth(n int, op func()) uint32 {
+	if os.Getenv(aloneEnv) == "" {
+		panic("memoryGrowth: the test does not begin with alone(t)")
+	}
+
 	op()
 
 	before := wasm.MemorySize()
@@ -37,6 +77,10 @@ func memoryGrowth(n int, op func()) uint32 {
 // instead of replacing it, and a struct field read in a callback is the
 // field, not a copy. A render used to leave about 4.5 KiB.
 func TestRenderLeavesNoMemory(t *testing.T) {
+	if !alone(t) {
+		return
+	}
+
 	ctx := t.Context()
 
 	g, err := graphviz.New(ctx)
@@ -74,6 +118,10 @@ func TestRenderLeavesNoMemory(t *testing.T) {
 // 48 bytes of its list; one made with no plugins about 130, and one with
 // plugins of its own a few hundred, the list's symbol, library and names.
 func TestNewLeavesNoMemory(t *testing.T) {
+	if !alone(t) {
+		return
+	}
+
 	ctx := t.Context()
 
 	render, err := graphviz.NewRenderPlugin(ctx, "count", new(graphviz.DefaultRenderEngine))
@@ -267,6 +315,10 @@ func TestCustomPluginsAfterCollection(t *testing.T) {
 // nodes at each layout, and what one engine left on the graph trapped the
 // module under the next ("out of bounds memory access" in dot_position).
 func TestLayoutOverALayoutLeavesNoMemory(t *testing.T) {
+	if !alone(t) {
+		return
+	}
+
 	ctx := t.Context()
 
 	c, err := gvc.New(ctx)

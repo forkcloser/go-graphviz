@@ -208,6 +208,10 @@ func (*cornerPanickingEngine) Polygon(context.Context, *graphviz.Job, []*graphvi
 // string for each name: skipped before they were read, or passed over by a
 // panic, the copies stayed, some 300 bytes a node.
 func TestAFailedCallbackLeavesNoMemory(t *testing.T) {
+	if !alone(t) {
+		return
+	}
+
 	ctx := t.Context()
 
 	var src strings.Builder

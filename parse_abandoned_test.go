@@ -105,6 +105,10 @@ func TestParseAfterAnErrorLeftUnread(t *testing.T) {
 // them, of clusters nested 4000 deep, grow the module's memory by what the
 // parser itself leaves behind, a few MiB, where the graphs held 80 more.
 func TestAbandonedParsesCloseTheirGraph(t *testing.T) {
+	if !alone(t) {
+		return
+	}
+
 	source := nestedClusters(4000)
 
 	growth := memoryGrowth(40, func() {

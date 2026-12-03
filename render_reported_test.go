@@ -174,6 +174,10 @@ func TestLayoutThatReportsIsLaidOut(t *testing.T) {
 // graphs, each freed under a context already cancelled, leave nothing in
 // the module. Unfreed, they are some twenty megabytes.
 func TestFreeLayoutRunsWhenItsContextIsDone(t *testing.T) {
+	if !alone(t) {
+		return
+	}
+
 	ctx := t.Context()
 
 	c, err := gvc.New(ctx)

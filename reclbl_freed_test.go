@@ -12,6 +12,10 @@ import (
 // so the fields read before the fault stayed for good: about 330 bytes a
 // layout.
 func TestRecordLabelThatCannotBeReadLeavesNoMemory(t *testing.T) {
+	if !alone(t) {
+		return
+	}
+
 	ctx := t.Context()
 
 	g, err := graphviz.New(ctx)

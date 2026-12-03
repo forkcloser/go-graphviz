@@ -15,7 +15,14 @@ const childDeadline = time.Minute
 func child(t *testing.T, name string, args ...string) *exec.Cmd {
 	t.Helper()
 
-	ctx, cancel := context.WithTimeout(t.Context(), childDeadline)
+	return childWithin(t, childDeadline, name, args...)
+}
+
+// childWithin is child with a deadline of its caller's.
+func childWithin(t *testing.T, deadline time.Duration, name string, args ...string) *exec.Cmd {
+	t.Helper()
+
+	ctx, cancel := context.WithTimeout(t.Context(), deadline)
 	t.Cleanup(cancel)
 
 	cmd := exec.CommandContext(ctx, name, args...)
