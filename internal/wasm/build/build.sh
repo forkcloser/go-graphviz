@@ -333,6 +333,71 @@ grep -q 'go-graphviz: the fields built so far are counted' "${shapes}" || {
   exit 1
 }
 
+# Another in that file: a node whose shape is none of Graphviz's own is bound
+# to a description made for the name (user_shape), kept in a table that drops
+# none, so that a run of its dot warns of an unknown shape one time. Here the
+# table lives as long as the process: it grew by a description for every new
+# name a graph gave a shape, and a name an earlier graph had given was not
+# warned of. user-shape-free.patch counts the nodes bound to a description
+# and frees it with the last, and the two places that free a node's layout
+# (gv_cleanup_node, and dot's own) tell it so. A node is drawn, and its
+# layout freed, through its shape, so a description stays while a node is
+# bound to it; counted, it goes with its last node and does not wait for
+# the last layout, as the tables above do. fdp's derived nodes borrow their
+# node's shape, are freed inside the layout that made them, and count for
+# nothing. A description may so outlive the layout that was warned of its
+# name, held by a layout not freed yet: gvLayoutJobs has each layout warned
+# anew. The patch is applied to shapes.c as reclbl-free.patch left it, by
+# digest.
+user_shape_free_base=eb7574530e17f40e8c3ae3717b5deca95d04be6ccfd55466637b104ca2f11595
+echo "${user_shape_free_base}  ${shapes}" | sha256sum -c - > /dev/null || {
+  echo "shapes.c: not the file user-shape-free.patch was written against; recheck the patch for this Graphviz" >&2
+  exit 1
+}
+(cd "${gv}" && patch -p0 -N) < "${here}/user-shape-free.patch"
+grep -q 'go-graphviz: the node that was bound to the shape is no longer' "${shapes}" || {
+  echo "shapes.c: user-shape-free.patch did not apply" >&2
+  exit 1
+}
+render_h="${gv}/lib/common/render.h"
+sed -i.orig 's/^    RENDER_API shape_desc \*bind_shape(char \*name, node_t \*);$/& RENDER_API void shape_unbound(shape_desc *);/' "${render_h}"
+rm -f "${render_h}.orig"
+grep -q 'RENDER_API void shape_unbound(shape_desc \*);$' "${render_h}" || {
+  echo "render.h: bind_shape is not declared where this fix expects it" >&2
+  exit 1
+}
+sed -i.orig 's/ void gvlayout_context_gone(const GVC_t \*gvc);$/& void user_shapes_layout_begins(void);/' "${gvcproc}"
+rm -f "${gvcproc}.orig"
+grep -q 'void gvlayout_context_gone(const GVC_t \*gvc); void user_shapes_layout_begins(void);$' "${gvcproc}" || {
+  echo "gvcproc.h: the declaration of the layout's start is not where this fix expects it" >&2
+  exit 1
+}
+sed -i.orig 's/^    int rc; gvusershape_layout_begins(); emit_once_reset();$/& user_shapes_layout_begins();/' "${gvlayout}"
+rm -f "${gvlayout}.orig"
+[ "$(grep -c '^    int rc; gvusershape_layout_begins(); emit_once_reset(); user_shapes_layout_begins();$' "${gvlayout}")" = 1 ] || {
+  echo "gvlayout.c: gvLayoutJobs does not start as this fix expects" >&2
+  exit 1
+}
+# The count holds only while every node bound is unbound, and nothing else
+# binds one: a freefn called from a third place, or a shape set in a third,
+# would free a description under a node bound to it, or keep it for good.
+for unbinds in "${gv}/lib/common/utils.c" "${gv}/lib/dotgen/dotinit.c"; do
+  sed -i.orig 's/ND_shape(n)->fns->freefn(n);$/ND_shape(n)->fns->freefn(n), shape_unbound(ND_shape(n));/' "${unbinds}"
+  rm -f "${unbinds}.orig"
+  [ "$(grep -c 'ND_shape(n)->fns->freefn(n), shape_unbound(ND_shape(n));$' "${unbinds}")" = 1 ] || {
+    echo "${unbinds}: a node's shape is not freed where this fix expects it" >&2
+    exit 1
+  }
+done
+[ "$(grep -rl 'fns->freefn(' "${gv}/lib" "${gv}/plugin" | sort | tr '\n' ' ')" = "${gv}/lib/common/utils.c ${gv}/lib/dotgen/dotinit.c " ] || {
+  echo "a shape's freefn is called from a file this fix does not know" >&2
+  exit 1
+}
+[ "$(grep -rh 'ND_shape([a-z]*) = ' "${gv}/lib" "${gv}/plugin" | wc -l | tr -d ' ')" = 2 ] || {
+  echo "a node's shape is set somewhere this fix does not know" >&2
+  exit 1
+}
+
 # A sixth: sfdp calls remove_overlap at the end of every layout, with the
 # node sizes when prism is to remove overlaps and with none otherwise. The
 # function begins by returning when it has no sizes. Built without a
