@@ -49,8 +49,8 @@ func layoutAndFree(t *testing.T, dot []byte, rounds int) {
 // A label whose first line is empty is laid out and freed cleanly. Graphviz
 // 16.1.1's storeline never zeroes the first span of a label, and an empty
 // line skips the sizing that would null its layout fields, so freeing the
-// label called through whatever the allocator left there; the wasm build
-// carries the one-line fix (internal/wasm/build/build.sh). The crazy.gv
+// label called through whatever the allocator left there; the library the
+// module links carries the one-line fix (packcloser/graphviz). The crazy.gv
 // corpus file is the graph that showed it, two rounds being enough for the
 // allocator to hand the span array a dirty block. FreeLayout reports the
 // trap since callback errors and traps stopped being swallowed.

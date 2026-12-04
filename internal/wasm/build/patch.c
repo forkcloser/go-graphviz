@@ -416,8 +416,8 @@ char *bridge_image_file(const char *name) {
 
 // bridge_version is the Graphviz release the module is built from, as
 // Graphviz answers it: gvcVersion, of a context made for the question that
-// holds nothing else. Not PACKAGE_VERSION read here: the config.h beside
-// this file is the template, with the release not filled in.
+// holds nothing else. Not PACKAGE_VERSION read here: that is what the
+// headers say, and this is what the library linked is.
 char *bridge_version(void) {
   GVC_t *gvc = gvNEWcontext(NULL, 0);
   char *version = gvcVersion(gvc);
