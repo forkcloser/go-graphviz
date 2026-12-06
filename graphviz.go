@@ -17,10 +17,14 @@
 // does and keeps the layouts of other goroutines out. While a layout runs
 // no graph can be rendered.
 //
-// A callback a render makes (a RenderEngine method, a FontLoader) runs
-// inside that call and may use the API on the same goroutine, within that
-// rule: a render it asks for from inside a layout is refused. Another
-// goroutine's call waits until the render ends. The context and the handles
+// A callback a layout or a render makes (a RenderEngine method, a
+// FontLoader) runs inside that call and may use the API on the same
+// goroutine, but for what would take the graph, its layout or Graphviz
+// itself from under the call. A layout, a render, the Close of an instance,
+// and the FreeLayout and the Close of the graph being laid out or rendered
+// return gvc.ErrInProgress from a callback and do nothing: they are made
+// once the call has returned. Another goroutine's call waits until the
+// render ends. The context and the handles
 // a callback receives (the Job, its points, spans and colours) identify that
 // call to the lock, so a callback must not hand them to another goroutine
 // while it runs; the points, spans, boxes and colours are copies that are
@@ -125,6 +129,8 @@ func NewWithPlugins(ctx context.Context, plugins ...Plugin) (*Graphviz, error) {
 // Close frees the instance. It may be called while another goroutine
 // renders with the instance: that render is whole, or it returns
 // gvc.ErrClosed, as every render after it does. A second Close does nothing.
+// From a callback of a layout or a render it returns gvc.ErrInProgress and
+// the instance stays open.
 func (g *Graphviz) Close() error {
 	return g.ctx.Close()
 }
@@ -265,13 +271,15 @@ func (g *Graphviz) laidOut(
 	}
 
 	err = wasm.Exclusive(ctx, func(ctx context.Context) (err error) {
+		// A Layout that returns an error has left nothing to free, and one
+		// that did not start has freed nothing of the caller's.
+		if err = went(g.ctx.Layout(ctx, graph, string(*g.layout.Load()))); err != nil {
+			return err
+		}
+
 		defer func() {
 			err = errors.Join(err, went(g.ctx.FreeLayout(ctx, graph)))
 		}()
-
-		if err := went(g.ctx.Layout(ctx, graph, string(*g.layout.Load()))); err != nil {
-			return err
-		}
 
 		return went(render(ctx))
 	})

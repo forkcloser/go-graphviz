@@ -336,8 +336,8 @@ func TestACallInsideALayoutLeavesTheLayoutsError(t *testing.T) {
 // was reported for the layout before the callback ran is still the layout's
 // when it ends. Here the layout has a record label it cannot read, and the
 // font loader then parses a text that is no graph, asks for a render of a
-// graph laid out before, which is refused while another layout runs, and
-// frees the layout of another.
+// graph laid out before, which is refused while a layout runs, and frees
+// the layout of another, which is another root's and is freed.
 func TestAParseOrARenderInsideALayoutLeavesTheLayoutsError(t *testing.T) {
 	lower, err := gvc.New(t.Context())
 	if err != nil {
@@ -436,11 +436,10 @@ func TestAParseOrARenderInsideALayoutLeavesTheLayoutsError(t *testing.T) {
 		}
 	}
 
-	// While a layout runs, the graph Graphviz holds the state of is the one
-	// being laid out, and no other is rendered.
+	// While a layout runs, nothing is rendered.
 	for _, err := range rendered {
-		if !errors.Is(err, gvc.ErrNotLaidOutLast) {
-			t.Fatalf("a render from inside the layout returned %v, want gvc.ErrNotLaidOutLast", err)
+		if !errors.Is(err, gvc.ErrInProgress) {
+			t.Fatalf("a render from inside the layout returned %v, want gvc.ErrInProgress", err)
 		}
 	}
 

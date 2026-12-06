@@ -9,8 +9,6 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"golang.org/x/image/font/opentype"
-
 	"github.com/forkcloser/go-graphviz"
 	"github.com/forkcloser/go-graphviz/gvc"
 )
@@ -18,8 +16,8 @@ import (
 // More than one layout can be alive, and each is drawn from what Graphviz
 // keeps for it: the images it sized, the fonts its texts are set in. What
 // is kept goes when the last layout is freed and not when another begins.
-// The tests here are the two ways a layout begins while another is alive
-// and is still to be drawn.
+// The tests here lay a graph out while another's layout is alive and still
+// to be drawn.
 
 // atOnceFiles gives the module the images the graphs of these tests name.
 func atOnceFiles(t *testing.T, names ...string) {
@@ -214,123 +212,6 @@ func TestAnotherGraphIsDrawnAfterASubgraphAndItsRootAreFreed(t *testing.T) {
 			if err = c.FreeLayout(ctx, other); err != nil {
 				t.Error(err)
 			}
-		}
-	}
-}
-
-// A callback of a layout, or of a render, lays another graph out: a font
-// loader, asked for a font. The graph the callback was for is laid out and
-// drawn as if nothing had been, its images and its fonts with it.
-func TestLayoutFromACallbackLeavesTheOuterGraphWhole(t *testing.T) {
-	ctx := t.Context()
-
-	atOnceFiles(t, "one.png", "two.png", "three.png")
-
-	c, err := gvc.New(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	t.Cleanup(func() { closeOrError(t, c.Close) })
-
-	const (
-		// The node the callback is for comes last: Graphviz reads what
-		// it lays out and draws after the layout inside through that
-		// layout's attributes, which is not what this test is about.
-		outer = `digraph {
-  w [shape=box label="" image="pics/one.png"];
-  x [fontname="First" fontsize=30 label="first"];
-  z [shape=box label="" image="pics/two.png"];
-  v [fontname="Third" fontsize=12 label="third"];
-  y [fontname="Trigger" fontsize=14 label="last"];
-  w -> x -> z -> v -> y
-}`
-		inner = `digraph {
-  o1 [fontname="Other" fontsize=50 label="other one"];
-  o2 [shape=box label="" image="pics/three.png"];
-  o3 [shape=box label="" image="pics/one.png"];
-  o1 -> o2 -> o3
-}`
-	)
-
-	var (
-		armed  bool
-		nested int
-		within error
-		other  *graphviz.Graph
-	)
-
-	// The loader has no font for any name, so the fonts are the ones the
-	// graph has without it; asked for the one name while armed, it lays the
-	// other graph out, once.
-	graphviz.SetFontLoader(func(inside context.Context, font *graphviz.TextFont) (*opentype.Font, error) {
-		//nolint:contextcheck // a TextFont's getters read memory and take no context
-		if armed && font.Name() == "Trigger" {
-			armed = false
-			nested++
-			within = c.Layout(inside, other, "dot")
-		}
-
-		return nil, nil //nolint:nilnil // no font and no error is "none here"
-	})
-	t.Cleanup(func() { graphviz.SetFontLoader(nil) })
-
-	for _, format := range []string{"svg", "png"} {
-		plain := atOnceParsed(t, outer)
-
-		if err = c.Layout(ctx, plain, "dot"); err != nil {
-			t.Fatal(err)
-		}
-
-		reference := atOnceRendered(ctx, t, c, plain, format)
-
-		if err = c.FreeLayout(ctx, plain); err != nil {
-			t.Fatal(err)
-		}
-
-		// Inside the layout.
-		graph := atOnceParsed(t, outer)
-		other = atOnceParsed(t, inner)
-		armed, nested, within = true, 0, nil
-
-		if err = c.Layout(ctx, graph, "dot"); err != nil {
-			t.Fatalf("%s: the layout a layout was made inside: %v", format, err)
-		}
-
-		if nested != 1 || within != nil {
-			t.Fatalf("%s: the layout inside the layout ran %d times and returned %v", format, nested, within)
-		}
-
-		if got := atOnceRendered(ctx, t, c, graph, format); got != reference {
-			t.Errorf("%s: a graph laid out with a layout made inside is not drawn as it is alone"+
-				" (%d bytes, %d alone)", format, len(got), len(reference))
-		}
-
-		if err = c.FreeLayout(ctx, other); err != nil {
-			t.Error(err)
-		}
-
-		// Inside the render: the png draws its texts with the loader's fonts.
-		other = atOnceParsed(t, inner)
-		armed, nested, within = format == "png", 0, nil
-
-		if got := atOnceRendered(ctx, t, c, graph, format); got != reference {
-			t.Errorf("%s: a graph drawn with a layout made inside the render is not drawn as it is alone"+
-				" (%d bytes, %d alone)", format, len(got), len(reference))
-		}
-
-		if format == "png" && (nested != 1 || within != nil) {
-			t.Fatalf("%s: the layout inside the render ran %d times and returned %v", format, nested, within)
-		}
-
-		armed = false
-
-		if err = c.FreeLayout(ctx, graph); err != nil {
-			t.Error(err)
-		}
-
-		if err = c.FreeLayout(ctx, other); err != nil {
-			t.Error(err)
 		}
 	}
 }

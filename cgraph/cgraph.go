@@ -95,15 +95,13 @@ func (g *Graph) SafeSetHTML(name, value, def string) error {
 // Close frees the graph: a root with everything in it, a subgraph out of
 // its parent. A subgraph is not closed while a graph of its root has a
 // layout: the error is ErrLaidOut. A root is, and its layouts are left in
-// the module: free them first.
+// the module: free them first. A root is not closed from inside a layout or
+// a render of one of its graphs, by a callback of it: the error is
+// ErrInProgress.
 func (g *Graph) Close() error {
 	self := g.wasm
 	root := self.GetRoot()
 	isRoot := wasm.WasmPtr(root) == wasm.WasmPtr(self)
-
-	if isRoot {
-		forgetSetterErrors(root)
-	}
 
 	return checked(func(ctx context.Context) (int, error) {
 		if !isRoot {
@@ -115,6 +113,14 @@ func (g *Graph) Close() error {
 			if laidOut {
 				return 0, ErrLaidOut
 			}
+		}
+
+		if isRoot {
+			if wasm.BusyWith(wasm.WasmPtr(self)) {
+				return 0, ErrInProgress
+			}
+
+			forgetSetterErrors(root)
 		}
 
 		res, err := self.Close(ctx)
@@ -1187,6 +1193,12 @@ var ErrNotAnObject = errors.New("not a graph, a node or an edge")
 
 // ErrNotInGraph is returned by Delete for an object the graph does not have.
 var ErrNotInGraph = errors.New("the graph does not have it")
+
+// ErrInProgress is returned by the Close of a root graph called from inside
+// a layout or a render of one of its graphs, by one of its callbacks:
+// Graphviz reads the graph to the end of that call. The gvc package returns
+// it for the calls of its own that a layout or a render does not take.
+var ErrInProgress = wasm.ErrInProgress
 
 // ErrLaidOut is returned by a call that would add to a graph or take from
 // it while that graph, or another of its root, has a layout. Graphviz's
