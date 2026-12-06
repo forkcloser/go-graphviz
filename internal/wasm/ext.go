@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"path"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"sync"
@@ -27,6 +28,13 @@ import (
 // token is the holder's. A call without one takes the mutex, or, when that
 // is held, asks which goroutine it is on (the slow path: a handle made
 // outside the callback, or real contention).
+//
+// Which goroutine holds the mutex is read from a stack trace, which costs
+// more than a small call into the module does. A call that takes the free
+// mutex for itself does not read it: its holder is unknown, and is found
+// when a call without the token meets the mutex held (held). A caller's
+// stay (Exclusive, Hold) reads it as it begins: its own code runs between
+// the calls, where nothing else tells it from another goroutine.
 //
 // The outermost call is the one made while no other is in progress: the one
 // a parked callback error belongs to. It is not always the one that took
@@ -132,7 +140,7 @@ func (l *reentrantLock) enterWaiting(ctx context.Context) (context.Context, ente
 // it, waiting no longer than ctx allows: enterWaiting's rule.
 func (l *reentrantLock) take(ctx context.Context) error {
 	current := goroutineID()
-	if l.holder.Load() == current {
+	if l.held(current) {
 		l.depth++
 
 		return nil
@@ -207,16 +215,19 @@ func (l *reentrantLock) wait(ctx context.Context) error {
 	}
 }
 
+// lock takes the mutex for one call, or one more level of it for the
+// goroutine that holds it. The call that finds it free does not ask which
+// goroutine it is on.
 func (l *reentrantLock) lock() {
 	if l.mu.TryLock() {
-		l.holder.Store(goroutineID())
+		l.holder.Store(holderUnknown)
 		l.depth = 1
 
 		return
 	}
 
 	current := goroutineID()
-	if l.holder.Load() == current {
+	if l.held(current) {
 		l.depth++
 
 		return
@@ -225,6 +236,67 @@ func (l *reentrantLock) lock() {
 	l.mu.Lock()
 	l.holder.Store(current)
 	l.depth = 1
+}
+
+// holderUnknown is the holder of a call that took the free mutex and was
+// not asked which goroutine it is on. No goroutine has the number.
+const holderUnknown = -1
+
+// held reports whether current, the number of the calling goroutine, which
+// found the mutex taken, is the goroutine that holds it.
+//
+// An unknown holder is inside the one call it took the mutex for, and the
+// module's code runs nowhere else than in runModule: a goroutine that has
+// runModule on its stack is in that call, as Go code the module called, a
+// callback. It is the holder, and is recorded as it.
+func (l *reentrantLock) held(current int64) bool {
+	switch l.holder.Load() {
+	case current:
+		return true
+	case holderUnknown:
+		if inModule() {
+			l.holder.Store(current)
+
+			return true
+		}
+	}
+
+	return false
+}
+
+// runModuleName is runModule's name as the runtime has it.
+var runModuleName = runtime.FuncForPC(reflect.ValueOf(runModule).Pointer()).Name()
+
+// inModule reports whether the calling goroutine has runModule on its
+// stack: whether it is running Go code the module called.
+func inModule() bool {
+	const (
+		// Past runtime.Callers, inModule and held.
+		skipped = 3
+		batch   = 64
+	)
+
+	var pcs [batch]uintptr
+
+	for skip := skipped; ; skip += batch {
+		n := runtime.Callers(skip, pcs[:])
+
+		frames := runtime.CallersFrames(pcs[:n])
+		for {
+			frame, more := frames.Next()
+			if frame.Function == runModuleName {
+				return true
+			}
+
+			if !more {
+				break
+			}
+		}
+
+		if n < batch {
+			return false
+		}
+	}
 }
 
 func (l *reentrantLock) unlock() {
