@@ -123,6 +123,38 @@ named="$(grep '^[[:space:]]' "${gv}/BUILD" || true)"
   exit 1
 }
 
+# The module is the library, redistributed: the notice of each licence the
+# library's code is under is carried at the root of this repository, the one
+# the archive ships, byte for byte. A file of the archive this list does not
+# know stops the build: it may be a notice to carry.
+for notice in COPYING:LICENSE-graphviz COPYING.expat:LICENSE-expat LICENSE.ellipse:LICENSE-ellipse LICENSE.randomkit:LICENSE-randomkit; do
+  cmp -s "${gv}/${notice%%:*}" "${root}/${notice##*:}" || {
+    echo "${notice##*:} is not the library's ${notice%%:*}: carry the notice the archive ships" >&2
+    exit 1
+  }
+done
+# Not carried: AUTHORS, which no licence asks to be reproduced, and
+# cpl1.0.txt, the licence of the IPSEP solver (lib/vpsc, and neatogen's
+# quad_prog_vpsc and constrained_majorization_ipsep), of which the library
+# has no object.
+for file in "${gv}"/* "${gv}"/.[!.]* "${gv}"/..?*; do
+  # A pattern that matches nothing is left as it is written.
+  [ -e "${file}" ] || continue
+  case "${file##*/}" in
+    AUTHORS | BUILD | COPYING | COPYING.expat | LICENSE.ellipse | LICENSE.randomkit | cpl1.0.txt | include | lib) ;;
+    *)
+      echo "${file##*/}: a file of the library's archive this build does not know: a notice to carry?" >&2
+      exit 1
+      ;;
+  esac
+done
+case "$("${sdk}/bin/llvm-ar" t "${gv}/lib/libgraphviz.a")" in
+  *vpsc* | *ipsep*)
+    echo "the library holds the IPSEP solver: carry cpl1.0.txt, its licence" >&2
+    exit 1
+    ;;
+esac
+
 mkdir -p "${work}/out"
 raw="${work}/out/graphviz.raw.wasm"
 

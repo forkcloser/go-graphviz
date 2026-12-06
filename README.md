@@ -282,4 +282,7 @@ MIT, see `LICENSE`.
 
 `internal/wasm/graphviz.wasm` holds Graphviz and expat, at the versions of the
 packcloser/graphviz release `pins.yaml` names: Graphviz is under the Eclipse Public License 2.0
-(`LICENSE-graphviz`), expat under the MIT license (`LICENSE-expat`).
+(`LICENSE-graphviz`), expat under the MIT license (`LICENSE-expat`). Two parts of Graphviz are
+under terms of their own: its elliptic arcs (`lib/common/ellipse.c`, `LICENSE-ellipse`) and its
+random numbers (randomkit, `LICENSE-randomkit`). Each file is the notice that release ships, byte
+for byte, which the build of the module checks.
