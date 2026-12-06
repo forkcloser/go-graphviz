@@ -18,7 +18,7 @@ upstream since.
 
 # Features
 
-The embedded Graphviz is the version of the `graphviz` entry in [pins.yaml](./pins.yaml); `graphviz.Version()` asks the module itself.
+The embedded Graphviz is the first three numbers of the version of the `graphviz` entry in [pins.yaml](./pins.yaml), the [packcloser/graphviz](https://github.com/packcloser/graphviz) release the module links; `graphviz.Version()` asks the module itself.
 
 - Pure Go Library
 - No need to install Graphviz library ( ~`brew install graphviz`~ or ~`apt-get install graphviz`~ )
@@ -31,10 +31,10 @@ The embedded Graphviz is the version of the `graphviz` entry in [pins.yaml](./pi
 
 `circo` `dot` `fdp` `neato` `nop` `nop1` `nop2` `osage` `patchwork` `sfdp` `twopi`
 
-The embedded Graphviz is built without a triangulation library (no `HAVE_GTS`)
-and without the IPSEP solver (no `IPSEPCOLA`), as the hand-written
-[config.h](./internal/wasm/build/config.h) has it. A `dot` built with both, as
-Homebrew's is, lays these out differently:
+The embedded Graphviz is [packcloser/graphviz](https://github.com/packcloser/graphviz)'s
+library, built without a triangulation library (no `HAVE_GTS`) and without the
+IPSEP solver (no `IPSEPCOLA`). A `dot` built with both, as Homebrew's is, lays
+these out differently:
 
 - `overlap=false` removes overlaps by the Voronoi method, where such a `dot`
   uses prism, so the layout is another. This holds for `neato`, `fdp` and
@@ -230,11 +230,13 @@ skips those tests.
 
 1. Generates bindings between Go and C from [Protocol Buffers file](./internal/wasm/bind.proto) with `just bindings`.
 2. Builds `graphviz.wasm` with `just wasm` ([internal/wasm/build/build.sh](./internal/wasm/build/build.sh)):
-   Graphviz, expat and the C bridge compiled to `wasm32-wasip1` by a pinned
-   wasi-sdk and shrunk by a pinned binaryen, every input fetched by version and
-   checked against the digests in [pins.yaml](./pins.yaml). No container and no
-   `configure` run: the build is reproducible, and CI rebuilds the committed
-   blob on Linux and macOS and compares the bytes.
+   the C bridge compiled to `wasm32-wasip1` by a pinned wasi-sdk, linked
+   against the Graphviz library [packcloser/graphviz](https://github.com/packcloser/graphviz)
+   releases (Graphviz and expat, with the changes its `UPSTREAM.md` lists) and
+   shrunk by a pinned binaryen, every input fetched by version and checked
+   against the digests in [pins.yaml](./pins.yaml). No container: the build is
+   reproducible, and CI rebuilds the committed blob on Linux and macOS and
+   compares the bytes.
 3. Uses Graphviz functionality from the sub-packages `cgraph` and `gvc` via the `internal/wasm` package.
 4. `graphviz` package provides facade interface for all sub packages.
 
@@ -278,6 +280,6 @@ What Graphviz only warns of goes to the writer `SetWarningWriter` names.
 
 MIT, see `LICENSE`.
 
-`internal/wasm/graphviz.wasm` is built from Graphviz and expat at the versions
-`pins.yaml` names: Graphviz is under the Eclipse Public License 2.0
+`internal/wasm/graphviz.wasm` holds Graphviz and expat, at the versions of the
+packcloser/graphviz release `pins.yaml` names: Graphviz is under the Eclipse Public License 2.0
 (`LICENSE-graphviz`), expat under the MIT license (`LICENSE-expat`).

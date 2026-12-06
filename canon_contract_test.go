@@ -101,9 +101,10 @@ func dotVersion(t *testing.T, dot string) string {
 	return version
 }
 
-// embeddedGraphvizVersion is the graphviz release pins.yaml names for the
-// wasm build, read from the file so the gate moves with the build instead
-// of drifting into a silent skip.
+// embeddedGraphvizVersion is the Graphviz release of the library pins.yaml
+// names for the wasm build, read from the file so the gate moves with the
+// build instead of drifting into a silent skip. The library's release is
+// Graphviz's version with a build number after it, which is left out.
 func embeddedGraphvizVersion(t *testing.T) string {
 	t.Helper()
 
@@ -120,7 +121,7 @@ func embeddedGraphvizVersion(t *testing.T) string {
 	return string(match[1])
 }
 
-var pinnedGraphviz = regexp.MustCompile(`(?s)- name: graphviz\n.*?\n\s+version: (\S+)`)
+var pinnedGraphviz = regexp.MustCompile(`(?s)- name: graphviz\n.*?\n\s+version: (\d+\.\d+\.\d+)\.\d+\n`)
 
 // TestContractCanonMatchesTheNativeDot: the canonical form go-graphviz
 // renders for a graph laid out with dot (-Tcanon: the graph written back,
