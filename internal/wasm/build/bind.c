@@ -44,13 +44,6 @@ static GoString *newString(char *src) {
   return newStringWithLength(src, strlen(src));
 }
 
-static GoString *newFloatString(double src) {
-  char *s = (char *)malloc(32);
-  memset(s, 0, 32);
-  snprintf(s, 32, "%lf", src);
-  return newStringWithLength(s, strlen(s));
-}
-
 static void to_string_ptr(void *arg) {
   char **strptr = (char **)arg;
   *(void **)arg = newString(*strptr);
@@ -1743,8 +1736,8 @@ void wasm_bridge_set_ObjectState_fill(obj_state_t *recv, int v) {
 }
 
 WASM_EXPORT(wasm_bridge_get_ObjectState_penwidth)
-void wasm_bridge_get_ObjectState_penwidth(obj_state_t *recv, GoString ** ret) {
-  GoString *v = newFloatString(recv->penwidth);
+void wasm_bridge_get_ObjectState_penwidth(obj_state_t *recv, double* ret) {
+  double v = recv->penwidth;
   *ret = v;
 }
 
@@ -1891,8 +1884,8 @@ void wasm_bridge_set_Job_flags(GVJ_t *recv, long long int v) {
 }
 
 WASM_EXPORT(wasm_bridge_get_Job_zoom)
-void wasm_bridge_get_Job_zoom(GVJ_t *recv, GoString ** ret) {
-  GoString *v = newFloatString(recv->zoom);
+void wasm_bridge_get_Job_zoom(GVJ_t *recv, double* ret) {
+  double v = recv->zoom;
   *ret = v;
 }
 
@@ -2087,8 +2080,9 @@ void wasm_bridge_get_Color_rgba_double(gvcolor_t *recv, GoSlice ** ret) {GoSlice
   void **v_data = (void **)malloc(8 * v_length);
   v->data = v_data;
   for (int i = 0; i < v_length; i++) {
-  GoString *v = newFloatString(recv->u.RGBA[i]);
-    *v_data = (void *)v;
+  double v = recv->u.RGBA[i];
+    // The double itself, in the double word of its slot.
+    memcpy(v_data, &v, sizeof(double));
     v_data += 2; // move data header address by 2 word (8 bytes).
   }
   *ret = v;
@@ -2111,8 +2105,9 @@ void wasm_bridge_get_Color_hsva(gvcolor_t *recv, GoSlice ** ret) {GoSlice *v = (
   void **v_data = (void **)malloc(8 * v_length);
   v->data = v_data;
   for (int i = 0; i < v_length; i++) {
-  GoString *v = newFloatString(recv->u.HSVA[i]);
-    *v_data = (void *)v;
+  double v = recv->u.HSVA[i];
+    // The double itself, in the double word of its slot.
+    memcpy(v_data, &v, sizeof(double));
     v_data += 2; // move data header address by 2 word (8 bytes).
   }
   *ret = v;
@@ -2217,8 +2212,8 @@ void *wasm_bridge_new_PointFloat() {
 }
 
 WASM_EXPORT(wasm_bridge_get_PointFloat_x)
-void wasm_bridge_get_PointFloat_x(pointf *recv, GoString ** ret) {
-  GoString *v = newFloatString(recv->x);
+void wasm_bridge_get_PointFloat_x(pointf *recv, double* ret) {
+  double v = recv->x;
   *ret = v;
 }
 
@@ -2228,8 +2223,8 @@ void wasm_bridge_set_PointFloat_x(pointf *recv, double v) {
 }
 
 WASM_EXPORT(wasm_bridge_get_PointFloat_y)
-void wasm_bridge_get_PointFloat_y(pointf *recv, GoString ** ret) {
-  GoString *v = newFloatString(recv->y);
+void wasm_bridge_get_PointFloat_y(pointf *recv, double* ret) {
+  double v = recv->y;
   *ret = v;
 }
 
@@ -2385,8 +2380,8 @@ void wasm_bridge_set_TextFont_postscript_alias(textfont_t *recv, void * v) {
 }
 
 WASM_EXPORT(wasm_bridge_get_TextFont_size)
-void wasm_bridge_get_TextFont_size(textfont_t *recv, GoString ** ret) {
-  GoString *v = newFloatString(recv->size);
+void wasm_bridge_get_TextFont_size(textfont_t *recv, double* ret) {
+  double v = recv->size;
   *ret = v;
 }
 
@@ -2447,8 +2442,8 @@ void wasm_bridge_set_Textspan_font(textspan_t *recv, void * v) {
 }
 
 WASM_EXPORT(wasm_bridge_get_Textspan_y_offset_layout)
-void wasm_bridge_get_Textspan_y_offset_layout(textspan_t *recv, GoString ** ret) {
-  GoString *v = newFloatString(recv->yoffset_layout);
+void wasm_bridge_get_Textspan_y_offset_layout(textspan_t *recv, double* ret) {
+  double v = recv->yoffset_layout;
   *ret = v;
 }
 
@@ -2458,8 +2453,8 @@ void wasm_bridge_set_Textspan_y_offset_layout(textspan_t *recv, double v) {
 }
 
 WASM_EXPORT(wasm_bridge_get_Textspan_y_offset_center_line)
-void wasm_bridge_get_Textspan_y_offset_center_line(textspan_t *recv, GoString ** ret) {
-  GoString *v = newFloatString(recv->yoffset_centerline);
+void wasm_bridge_get_Textspan_y_offset_center_line(textspan_t *recv, double* ret) {
+  double v = recv->yoffset_centerline;
   *ret = v;
 }
 
@@ -2721,8 +2716,8 @@ void wasm_bridge_set_RenderFeatures_flags(gvrender_features_t *recv, long long i
 }
 
 WASM_EXPORT(wasm_bridge_get_RenderFeatures_default_pad)
-void wasm_bridge_get_RenderFeatures_default_pad(gvrender_features_t *recv, GoString ** ret) {
-  GoString *v = newFloatString(recv->default_pad);
+void wasm_bridge_get_RenderFeatures_default_pad(gvrender_features_t *recv, double* ret) {
+  double v = recv->default_pad;
   *ret = v;
 }
 

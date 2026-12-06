@@ -8,10 +8,10 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
-	"strconv"
 	"sync/atomic"
 	"unsafe"
 
@@ -3022,8 +3022,22 @@ func (m *WasmModule) NewPtr(ctx context.Context) (uint64, error) {
 
 // toSlice reads the GoSlice at p, a header and a data array the C bridge
 // allocates for every slice it hands out, and frees both; the elements are
-// the caller's to read and, where they are copies, to free.
+// the caller's to read and, where they are copies, to free. It reads the
+// first word of each slot, where a pointer or an integer is.
 func (m *WasmModule) toSlice(ctx context.Context, p uint64) ([]uint64, error) {
+	return m.slots(ctx, p, m.readU32)
+}
+
+// toDoubleSlice is toSlice for doubles, each of which fills its slot.
+func (m *WasmModule) toDoubleSlice(ctx context.Context, p uint64) ([]uint64, error) {
+	return m.slots(ctx, p, m.readU64)
+}
+
+func (m *WasmModule) slots(
+	ctx context.Context,
+	p uint64,
+	read func(ctx context.Context, addr uint64) (uint64, error),
+) ([]uint64, error) {
 	defer m.free(ctx, p)
 	length, err := m.readU32(ctx, p)
 	if err != nil {
@@ -3038,7 +3052,7 @@ func (m *WasmModule) toSlice(ctx context.Context, p uint64) ([]uint64, error) {
 	}
 	var ret []uint64
 	for i := uint64(0); i < length; i++ {
-		p, err := m.readU32(ctx, data+8*i)
+		p, err := read(ctx, data+8*i)
 		if err != nil {
 			return nil, err
 		}
@@ -3062,52 +3076,31 @@ func (m *WasmModule) toBoolSlice(v []uint64) []bool {
 	return ret
 }
 
-func (m *WasmModule) toFloat32(ctx context.Context, p uint64) (float32, error) {
-	v, err := m.readString(ctx, p, true)
-	if err != nil {
-		return 0, err
-	}
-	f64, err := strconv.ParseFloat(v, 64)
-	if err != nil {
-		return 0, err
-	}
-	return float32(f64), nil
+// A float or a double arrives as the double it is, in the double word of a
+// result's place or of a slice's slot: read through a decimal string, it
+// came back rounded to six places.
+func (m *WasmModule) toFloat32(p uint64) float32 {
+	return float32(math.Float64frombits(p))
 }
 
-func (m *WasmModule) toFloat32Slice(ctx context.Context, v []uint64) ([]float32, error) {
-	var ret []float32
+func (m *WasmModule) toFloat32Slice(v []uint64) []float32 {
+	ret := make([]float32, 0, len(v))
 	for _, vv := range v {
-		f, err := m.toFloat32(ctx, vv)
-		if err != nil {
-			return nil, err
-		}
-		ret = append(ret, f)
+		ret = append(ret, m.toFloat32(vv))
 	}
-	return ret, nil
+	return ret
 }
 
-func (m *WasmModule) toFloat64(ctx context.Context, p uint64) (float64, error) {
-	v, err := m.readString(ctx, p, true)
-	if err != nil {
-		return 0, err
-	}
-	f64, err := strconv.ParseFloat(v, 64)
-	if err != nil {
-		return 0, err
-	}
-	return f64, nil
+func (m *WasmModule) toFloat64(p uint64) float64 {
+	return math.Float64frombits(p)
 }
 
-func (m *WasmModule) toFloat64Slice(ctx context.Context, v []uint64) ([]float64, error) {
-	var ret []float64
+func (m *WasmModule) toFloat64Slice(v []uint64) []float64 {
+	ret := make([]float64, 0, len(v))
 	for _, vv := range v {
-		f, err := m.toFloat64(ctx, vv)
-		if err != nil {
-			return nil, err
-		}
-		ret = append(ret, f)
+		ret = append(ret, m.toFloat64(vv))
 	}
-	return ret, nil
+	return ret
 }
 
 // A C int arrives in the low half of a word whose high half is zero, a
@@ -6064,10 +6057,7 @@ func (v *ObjectState) getPenwidth(ctx context.Context) (float64, error) {
 	if err != nil {
 		return zero, err
 	}
-	ret, err := mod.toFloat64(ctx, p)
-	if err != nil {
-		return zero, err
-	}
+	ret := mod.toFloat64(p)
 	return ret, nil
 }
 
@@ -6458,10 +6448,7 @@ func (v *Job) getZoom(ctx context.Context) (float64, error) {
 	if err != nil {
 		return zero, err
 	}
-	ret, err := mod.toFloat64(ctx, p)
-	if err != nil {
-		return zero, err
-	}
+	ret := mod.toFloat64(p)
 	return ret, nil
 }
 
@@ -7058,14 +7045,11 @@ func (v *Color) getRgbaDouble(ctx context.Context) ([]float64, error) {
 	if err != nil {
 		return zero, err
 	}
-	slice, err := mod.toSlice(ctx, p)
+	slice, err := mod.toDoubleSlice(ctx, p)
 	if err != nil {
 		return zero, err
 	}
-	ret, err := mod.toFloat64Slice(ctx, slice)
-	if err != nil {
-		return zero, err
-	}
+	ret := mod.toFloat64Slice(slice)
 	return ret, nil
 }
 
@@ -7095,14 +7079,11 @@ func (v *Color) getHsva(ctx context.Context) ([]float64, error) {
 	if err != nil {
 		return zero, err
 	}
-	slice, err := mod.toSlice(ctx, p)
+	slice, err := mod.toDoubleSlice(ctx, p)
 	if err != nil {
 		return zero, err
 	}
-	ret, err := mod.toFloat64Slice(ctx, slice)
-	if err != nil {
-		return zero, err
-	}
+	ret := mod.toFloat64Slice(slice)
 	return ret, nil
 }
 
@@ -7333,10 +7314,7 @@ func (v *PointFloat) getX(ctx context.Context) (float64, error) {
 	if err != nil {
 		return zero, err
 	}
-	ret, err := mod.toFloat64(ctx, p)
-	if err != nil {
-		return zero, err
-	}
+	ret := mod.toFloat64(p)
 	return ret, nil
 }
 
@@ -7363,10 +7341,7 @@ func (v *PointFloat) getY(ctx context.Context) (float64, error) {
 	if err != nil {
 		return zero, err
 	}
-	ret, err := mod.toFloat64(ctx, p)
-	if err != nil {
-		return zero, err
-	}
+	ret := mod.toFloat64(p)
 	return ret, nil
 }
 
@@ -7852,10 +7827,7 @@ func (v *TextFont) getSize(ctx context.Context) (float64, error) {
 	if err != nil {
 		return zero, err
 	}
-	ret, err := mod.toFloat64(ctx, p)
-	if err != nil {
-		return zero, err
-	}
+	ret := mod.toFloat64(p)
 	return ret, nil
 }
 
@@ -8046,10 +8018,7 @@ func (v *Textspan) getYOffsetLayout(ctx context.Context) (float64, error) {
 	if err != nil {
 		return zero, err
 	}
-	ret, err := mod.toFloat64(ctx, p)
-	if err != nil {
-		return zero, err
-	}
+	ret := mod.toFloat64(p)
 	return ret, nil
 }
 
@@ -8076,10 +8045,7 @@ func (v *Textspan) getYOffsetCenterLine(ctx context.Context) (float64, error) {
 	if err != nil {
 		return zero, err
 	}
-	ret, err := mod.toFloat64(ctx, p)
-	if err != nil {
-		return zero, err
-	}
+	ret := mod.toFloat64(p)
 	return ret, nil
 }
 
@@ -8804,10 +8770,7 @@ func (v *RenderFeatures) getDefaultPad(ctx context.Context) (float64, error) {
 	if err != nil {
 		return zero, err
 	}
-	ret, err := mod.toFloat64(ctx, p)
-	if err != nil {
-		return zero, err
-	}
+	ret := mod.toFloat64(p)
 	return ret, nil
 }
 
