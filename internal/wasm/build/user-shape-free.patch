@@ -1,0 +1,88 @@
+--- lib/common/shapes.c
++++ lib/common/shapes.c
+@@ -3937,9 +3937,27 @@
+ 	gvrender_end_anchor(job);
+     }
+ }
++
++// go-graphviz: a shape that is not Graphviz's lives while a node is bound to
++// it, and is counted for that: none was ever freed, one for each name ever
++// given, for the life of the process. The shape_desc is the first member, so
++// that a pointer to one in UserShape is a pointer to its user_shape_t.
++typedef struct {
++    shape_desc desc;
++    size_t nodes; ///< the nodes bound to it
++    bool warned;  ///< the layout being made was told the name is unknown
++} user_shape_t;
+ 
+ static shape_desc **UserShape;
+ static size_t N_UserShape;
++
++// go-graphviz: a layout begins, and is told of each unknown name it gives a
++// shape, one time, whatever the layouts made before it were told.
++void user_shapes_layout_begins(void)
++{
++    for (size_t i = 0; i < N_UserShape; i++)
++	((user_shape_t *)UserShape[i])->warned = false;
++}
+ 
+ shape_desc *find_user_shape(const char *name)
+ {
+@@ -3956,23 +3974,45 @@
+ {
+     shape_desc *p;
+ 
+-    if ((p = find_user_shape(name)))
+-	return p;
+-    size_t i = N_UserShape++;
+-    UserShape = gv_recalloc(UserShape, N_UserShape - 1, N_UserShape, sizeof(shape_desc *));
+-    p = UserShape[i] = gv_alloc(sizeof(shape_desc));
+-    *p = Shapes[0];
+-    p->name = strdup(name);
+-    if (Lib == NULL && !streq(name, "custom")) {
+-	agwarningf("using %s for unknown shape %s\n", Shapes[0].name,
+-	      p->name);
+-	p->usershape = false;
++    if ((p = find_user_shape(name))) {
++	((user_shape_t *)p)->nodes++;
+     } else {
+-	p->usershape = true;
++	size_t i = N_UserShape++;
++	UserShape = gv_recalloc(UserShape, N_UserShape - 1, N_UserShape, sizeof(shape_desc *));
++	p = UserShape[i] = gv_alloc(sizeof(user_shape_t));
++	((user_shape_t *)p)->nodes = 1;
++	*p = Shapes[0];
++	p->name = strdup(name);
++	p->usershape = Lib != NULL || streq(name, "custom");
+     }
++    if (!p->usershape && !((user_shape_t *)p)->warned) {
++	agwarningf("using %s for unknown shape %s\n", Shapes[0].name,
++	      p->name);
++	((user_shape_t *)p)->warned = true;
++    }
+     return p;
+ }
+ 
++// go-graphviz: the node that was bound to the shape is no longer. A shape of
++// Graphviz's own is not in UserShape and nothing is done for it.
++void shape_unbound(shape_desc *shape)
++{
++    for (size_t i = 0; i < N_UserShape; i++) {
++	if (UserShape[i] != shape)
++	    continue;
++	if (--((user_shape_t *)shape)->nodes > 0)
++	    return;
++	free(shape->name);
++	free(shape);
++	UserShape[i] = UserShape[--N_UserShape];
++	if (N_UserShape == 0) {
++	    free(UserShape);
++	    UserShape = NULL;
++	}
++	return;
++    }
++}
++
+ shape_desc *bind_shape(char *name, node_t * np)
+ {
+     shape_desc *ptr, *rv = NULL;

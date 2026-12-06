@@ -268,6 +268,10 @@ func TestExclusiveContract(t *testing.T) {
 // gvc.ErrReported, nothing is rendered, the layout is freed, and two
 // thousand such graphs leave nothing in the module.
 func TestExclusiveStopsAtALayoutThatReported(t *testing.T) {
+	if !alone(t) {
+		return
+	}
+
 	ctx := t.Context()
 
 	c, err := gvc.New(ctx)

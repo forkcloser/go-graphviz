@@ -21,6 +21,10 @@ var errFontRefused = errors.New("font refused")
 // gvc.ErrReported; one that returns on any other error left the layout in
 // the module, some 700 bytes for one node.
 func TestALayoutThatFailsLeavesNothing(t *testing.T) {
+	if !alone(t) {
+		return
+	}
+
 	ctx := t.Context()
 
 	c, err := gvc.New(ctx)
@@ -113,6 +117,10 @@ func TestALayoutThatDidNotStartFreesNothing(t *testing.T) {
 // context. It did nothing then, and the layout stayed in the module, some
 // 2.7 KiB for three nodes.
 func TestFreeLayoutAfterItsContextClosed(t *testing.T) {
+	if !alone(t) {
+		return
+	}
+
 	ctx := t.Context()
 
 	growth := memoryGrowth(2000, func() {

@@ -1,26 +1,43 @@
 --- lib/gvc/gvusershape.c
 +++ lib/gvc/gvusershape.c
-@@ -36,7 +36,19 @@
+@@ -35,6 +35,27 @@
+ #include <util/strview.h>
  
  static Dict_t *ImageDict;
- 
++
 +// go-graphviz: an image is sized once a layout, where it was once for as
 +// long as the process lives: a file that changes is sized again. Layouts
-+// are counted, and each image keeps the count it was sized at.
++// are counted, and each image keeps the count it was sized at. An image
++// stays for the layouts there are, which are drawn from it, and none is
++// kept once there is no layout.
 +static unsigned ImageLayout;
 +
- typedef struct {
++typedef struct {
 +  usershape_t us; // first: a sized_t is handed about as its usershape_t
 +  unsigned layout;
 +} sized_t;
 +
 +void gvusershape_layout_begins(void) { ImageLayout++; }
 +
-+typedef struct {
++void gvusershape_no_layout_left(void) {
++  if (ImageDict) {
++    dtclose(ImageDict);
++    ImageDict = NULL;
++  }
++}
+ 
+ typedef struct {
    char *template;
-   size_t size;
-   imagetype_t type;
-@@ -769,8 +781,18 @@
+@@ -694,6 +715,8 @@
+     fclose(us->f);
+   if (us->data && us->datafree)
+     us->datafree(us);
++  // go-graphviz: the name is the entry's own copy, and was left behind.
++  agstrfree(0, us->name, false);
+   free(us);
+ }
+ 
+@@ -769,8 +792,15 @@
    if (!ImageDict)
      ImageDict = dtopen(&ImageDictDisc, Dttree);
  
@@ -28,11 +45,8 @@
 -    us = gv_alloc(sizeof(usershape_t));
 +  us = gvusershape_find(name);
 +  if (us && ((sized_t *)us)->layout != ImageLayout) {
-+    // go-graphviz: sized at another layout. The entry goes, name last: the
-+    // dictionary frees the entry and leaves its name.
-+    char *stale = us->name;
++    // go-graphviz: sized at another layout.
 +    dtdelete(ImageDict, us);
-+    agstrfree(0, stale, false);
 +    us = NULL;
 +  }
 +  if (!us) {

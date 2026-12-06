@@ -171,11 +171,14 @@ grep -q 'go-graphviz: the canvas size of each of the three WebP layouts' "${user
 # Another in that file: Graphviz sizes an image once, by name, and keeps the size for as
 # long as the process lives, which for its dot is one run and here is every
 # layout the module ever does: a file that changed between two layouts kept
-# the size it had at the first. image-size.patch counts layouts and sizes an
-# image again when its size is of another layout, once a layout and not once
-# a node. gvLayoutJobs, which every layout goes through, does the counting.
-# The patch is applied to gvusershape.c as webp-size.patch left it, by
-# digest, for the reason above.
+# the size it had at the first, and every name a graph ever gave an image
+# stayed in the module. image-size.patch counts layouts and sizes an image
+# again when its size is of another layout, once a layout and not once a
+# node; gvLayoutJobs, which every layout goes through, does the counting. It
+# frees an image's name with the image, which Graphviz leaves behind, and
+# closes the dictionary when no layout is left (below). The patch is applied
+# to gvusershape.c as webp-size.patch left it, by digest, for the reason
+# above.
 image_size_base=046997239f311a80c3c8e49e1d5f149d7536ca87c241b431f15165e00bc33a9e
 echo "${image_size_base}  ${usershape}" | sha256sum -c - > /dev/null || {
   echo "gvusershape.c: not the file image-size.patch was written against; recheck the patch for this Graphviz" >&2
@@ -187,9 +190,9 @@ grep -q 'go-graphviz: an image is sized once a layout' "${usershape}" || {
   exit 1
 }
 gvcproc="${gv}/lib/gvc/gvcproc.h"
-sed -i.orig 's/^    usershape_t \*gvusershape_find(const char \*name);$/& void gvusershape_layout_begins(void);/' "${gvcproc}"
+sed -i.orig 's/^    usershape_t \*gvusershape_find(const char \*name);$/& void gvusershape_layout_begins(void); void gvusershape_no_layout_left(void);/' "${gvcproc}"
 rm -f "${gvcproc}.orig"
-grep -q 'void gvusershape_layout_begins(void);$' "${gvcproc}" || {
+grep -q 'void gvusershape_layout_begins(void); void gvusershape_no_layout_left(void);$' "${gvcproc}" || {
   echo "gvcproc.h: gvusershape_find is not declared as this fix expects" >&2
   exit 1
 }
@@ -198,6 +201,88 @@ sed -i.orig 's/^    int rc;$/& gvusershape_layout_begins();/' "${gvlayout}"
 rm -f "${gvlayout}.orig"
 [ "$(grep -c '^    int rc; gvusershape_layout_begins();$' "${gvlayout}")" = 1 ] || {
   echo "gvlayout.c: gvLayoutJobs does not look like the one this fix is for" >&2
+  exit 1
+}
+
+# What Graphviz keeps for the life of the process can go when no layout is
+# left, and not before: a layout is drawn, and freed, from what was kept for
+# it, and more than one can be alive. Two subgraphs of one root are laid out
+# in turn and the first rendered; a callback of a layout or of a render lays
+# another graph out. So layouts.patch has gvlayout.c keep the graphs that
+# have a layout, from where gvLayoutJobs makes one to where gvFreeLayout
+# frees it, and gvFreeLayout empties what is kept when it frees the last.
+# The images are the first of these. The graphs are kept themselves, and
+# not counted by what is on them: gvLayoutJobs leaves the drawing of a
+# subgraph on its root, which has no layout for it. That pointer stayed on
+# the root once the subgraph's layout was freed, and freeing the root freed
+# the drawing again: gvFreeLayout takes it off the root as it frees it. A
+# graph closed with its layout on is never freed, and what is kept then
+# stays, as it did. The patch is applied to gvlayout.c as the edit above
+# left it, by digest.
+layouts_base=7af66a6903668e97c988dd6cd70a3841e0ad76930f91c37c70b3374cffba0454
+echo "${layouts_base}  ${gvlayout}" | sha256sum -c - > /dev/null || {
+  echo "gvlayout.c: not the file layouts.patch was written against; recheck the patch for this Graphviz" >&2
+  exit 1
+}
+(cd "${gv}" && patch -p0 -N) < "${here}/layouts.patch"
+grep -q 'go-graphviz: the graphs that have a layout' "${gvlayout}" || {
+  echo "gvlayout.c: layouts.patch did not apply" >&2
+  exit 1
+}
+# gvevent.c frees a drawing too, for a window that reads another file, which
+# no device of this module is.
+[ "$(grep -rl 'graph_init(\|graph_cleanup(' "${gv}/lib" | sort | tr '\n' ' ')" = "${gv}/lib/common/input.c ${gv}/lib/common/render.h ${gv}/lib/gvc/gvevent.c ${gv}/lib/gvc/gvlayout.c " ] || {
+  echo "a layout's drawing is made or freed in a file this fix does not know" >&2
+  exit 1
+}
+
+# What Graphviz warns of once, a colour it does not know for one, it keeps
+# (emit_once, lib/common/emit.c) until its context is freed, so that a run of
+# its dot says it one time. Here a context lives as long as its instance: a
+# graph that named a colour an earlier graph had named was not warned, and
+# every message stayed in the module. gvLayoutJobs forgets them when a layout
+# begins, so each graph is warned, once. gvcproc.h gets the declaration, the
+# one common/render.h has, which gvlayout.c does not include.
+sed -i.orig 's/ void gvusershape_no_layout_left(void);$/& void emit_once_reset(void);/' "${gvcproc}"
+rm -f "${gvcproc}.orig"
+grep -q 'void gvusershape_no_layout_left(void); void emit_once_reset(void);$' "${gvcproc}" || {
+  echo "gvcproc.h: the declaration of the layout's start is not where this fix expects it" >&2
+  exit 1
+}
+sed -i.orig 's/^    int rc; gvusershape_layout_begins();$/& emit_once_reset();/' "${gvlayout}"
+rm -f "${gvlayout}.orig"
+[ "$(grep -c '^    int rc; gvusershape_layout_begins(); emit_once_reset();$' "${gvlayout}")" = 1 ] || {
+  echo "gvlayout.c: gvLayoutJobs does not start as this fix expects" >&2
+  exit 1
+}
+
+# A context keeps every font it has met, by name, colour, style and size
+# together, in a table it frees with itself (textfont_dt, lib/common/
+# textspan.c), and each text points at its entry while its graph is laid
+# out: one run for Graphviz's dot, the life of an instance here, which grew
+# by an entry for every new font or size a graph set a text in. A layout's
+# texts are sized and drawn through those entries, so layouts.patch keeps
+# with each layout the context that made it, and gvFreeLayout empties a
+# context's table when it frees the last layout that context made: the
+# table is the context's own, whatever context the free is given. A context
+# can be freed before its layouts are, and its table with it: gvFreeContext
+# says so (gvlayout_context_gone), and those layouts have no context to
+# look for.
+grep -q 'made_one(made_by)' "${gvlayout}" || {
+  echo "gvlayout.c: layouts.patch does not keep a layout's context" >&2
+  exit 1
+}
+sed -i.orig 's/ void emit_once_reset(void);$/& void gvlayout_context_gone(const GVC_t *gvc);/' "${gvcproc}"
+rm -f "${gvcproc}.orig"
+grep -q 'void emit_once_reset(void); void gvlayout_context_gone(const GVC_t \*gvc);$' "${gvcproc}" || {
+  echo "gvcproc.h: the declaration of the layout's start is not where this fix expects it" >&2
+  exit 1
+}
+gvcontext="${gv}/lib/gvc/gvcontext.c"
+sed -i.orig 's/^    emit_once_reset();$/    gvlayout_context_gone(gvc); emit_once_reset();/' "${gvcontext}"
+rm -f "${gvcontext}.orig"
+[ "$(grep -c '^    gvlayout_context_gone(gvc); emit_once_reset();$' "${gvcontext}")" = 1 ] || {
+  echo "gvcontext.c: gvFreeContext does not begin as this fix expects" >&2
   exit 1
 }
 
@@ -245,6 +330,106 @@ echo "${reclbl_free_base}  ${shapes}" | sha256sum -c - > /dev/null || {
 (cd "${gv}" && patch -p0 -N) < "${here}/reclbl-free.patch"
 grep -q 'go-graphviz: the fields built so far are counted' "${shapes}" || {
   echo "shapes.c: reclbl-free.patch did not apply" >&2
+  exit 1
+}
+
+# Another in that file: a node whose shape is none of Graphviz's own is bound
+# to a description made for the name (user_shape), kept in a table that drops
+# none, so that a run of its dot warns of an unknown shape one time. Here the
+# table lives as long as the process: it grew by a description for every new
+# name a graph gave a shape, and a name an earlier graph had given was not
+# warned of. user-shape-free.patch counts the nodes bound to a description
+# and frees it with the last, and the two places that free a node's layout
+# (gv_cleanup_node, and dot's own) tell it so. A node is drawn, and its
+# layout freed, through its shape, so a description stays while a node is
+# bound to it; counted, it goes with its last node and does not wait for
+# the last layout, as the tables above do. fdp's derived nodes borrow their
+# node's shape, are freed inside the layout that made them, and count for
+# nothing. A description may so outlive the layout that was warned of its
+# name, held by a layout not freed yet: gvLayoutJobs has each layout warned
+# anew. The patch is applied to shapes.c as reclbl-free.patch left it, by
+# digest.
+user_shape_free_base=eb7574530e17f40e8c3ae3717b5deca95d04be6ccfd55466637b104ca2f11595
+echo "${user_shape_free_base}  ${shapes}" | sha256sum -c - > /dev/null || {
+  echo "shapes.c: not the file user-shape-free.patch was written against; recheck the patch for this Graphviz" >&2
+  exit 1
+}
+(cd "${gv}" && patch -p0 -N) < "${here}/user-shape-free.patch"
+grep -q 'go-graphviz: the node that was bound to the shape is no longer' "${shapes}" || {
+  echo "shapes.c: user-shape-free.patch did not apply" >&2
+  exit 1
+}
+render_h="${gv}/lib/common/render.h"
+sed -i.orig 's/^    RENDER_API shape_desc \*bind_shape(char \*name, node_t \*);$/& RENDER_API void shape_unbound(shape_desc *);/' "${render_h}"
+rm -f "${render_h}.orig"
+grep -q 'RENDER_API void shape_unbound(shape_desc \*);$' "${render_h}" || {
+  echo "render.h: bind_shape is not declared where this fix expects it" >&2
+  exit 1
+}
+sed -i.orig 's/ void gvlayout_context_gone(const GVC_t \*gvc);$/& void user_shapes_layout_begins(void);/' "${gvcproc}"
+rm -f "${gvcproc}.orig"
+grep -q 'void gvlayout_context_gone(const GVC_t \*gvc); void user_shapes_layout_begins(void);$' "${gvcproc}" || {
+  echo "gvcproc.h: the declaration of the layout's start is not where this fix expects it" >&2
+  exit 1
+}
+sed -i.orig 's/^    int rc; gvusershape_layout_begins(); emit_once_reset();$/& user_shapes_layout_begins();/' "${gvlayout}"
+rm -f "${gvlayout}.orig"
+[ "$(grep -c '^    int rc; gvusershape_layout_begins(); emit_once_reset(); user_shapes_layout_begins();$' "${gvlayout}")" = 1 ] || {
+  echo "gvlayout.c: gvLayoutJobs does not start as this fix expects" >&2
+  exit 1
+}
+# The count holds only while every node bound is unbound, and nothing else
+# binds one: a freefn called from a third place, or a shape set in a third,
+# would free a description under a node bound to it, or keep it for good.
+for unbinds in "${gv}/lib/common/utils.c" "${gv}/lib/dotgen/dotinit.c"; do
+  sed -i.orig 's/ND_shape(n)->fns->freefn(n);$/ND_shape(n)->fns->freefn(n), shape_unbound(ND_shape(n));/' "${unbinds}"
+  rm -f "${unbinds}.orig"
+  [ "$(grep -c 'ND_shape(n)->fns->freefn(n), shape_unbound(ND_shape(n));$' "${unbinds}")" = 1 ] || {
+    echo "${unbinds}: a node's shape is not freed where this fix expects it" >&2
+    exit 1
+  }
+done
+[ "$(grep -rl 'fns->freefn(' "${gv}/lib" "${gv}/plugin" | sort | tr '\n' ' ')" = "${gv}/lib/common/utils.c ${gv}/lib/dotgen/dotinit.c " ] || {
+  echo "a shape's freefn is called from a file this fix does not know" >&2
+  exit 1
+}
+[ "$(grep -rh 'ND_shape([a-z]*) = ' "${gv}/lib" "${gv}/plugin" | wc -l | tr -d ' ')" = 2 ] || {
+  echo "a node's shape is set somewhere this fix does not know" >&2
+  exit 1
+}
+
+# fdp gives a layout up when a node is in two clusters, neither inside the
+# other, and returned from where it found out with what it had built: the
+# graph it derives for the level it is laying out, and, when the node is
+# found inside a cluster, the graph and the components of each level above.
+# About 14 KiB stayed in the module for each such layout of a three-node
+# graph. Each return frees what its level built, as the end of the function
+# does. fdp_layout, returning on the same failure, left Graphviz's scale of
+# input positions (PSinputscale) as this graph had it for whatever is laid
+# out next: it puts it back as it does when a layout succeeds.
+fdp_layout="${gv}/lib/fdpgen/layout.c"
+sed -i.orig 's/^        return NULL;$/        freeDerivedGraph(dg, \&(graphs_t){0}); return NULL;/' "${fdp_layout}"
+rm -f "${fdp_layout}.orig"
+[ "$(grep -c '^        freeDerivedGraph(dg, &(graphs_t){0}); return NULL;$' "${fdp_layout}")" = 1 ] || {
+  echo "fdpgen/layout.c: deriveGraph does not give up where this fix expects" >&2
+  exit 1
+}
+sed -i.orig 's/^          return r;$/          freeDerivedGraph(dg, \&cc); LIST_FREE(\&cc); return r;/' "${fdp_layout}"
+rm -f "${fdp_layout}.orig"
+[ "$(grep -c '^          freeDerivedGraph(dg, &cc); LIST_FREE(&cc); return r;$' "${fdp_layout}")" = 1 ] || {
+  echo "fdpgen/layout.c: layout does not return a cluster's failure where this fix expects" >&2
+  exit 1
+}
+sed -i.orig 's/^  if (fdpLayout(g) != 0) {$/& PSinputscale = save_scale;/' "${fdp_layout}"
+rm -f "${fdp_layout}.orig"
+[ "$(grep -c '^  if (fdpLayout(g) != 0) { PSinputscale = save_scale;$' "${fdp_layout}")" = 1 ] || {
+  echo "fdpgen/layout.c: fdp_layout does not return on a failed layout where this fix expects" >&2
+  exit 1
+}
+# Every way out of deriveGraph and of layout is one of these, the two that
+# were there (a level that has no graph, the end) or the function's end.
+[ "$(grep -c 'return NULL;\|return -1;\|return r;' "${fdp_layout}")" = 6 ] || {
+  echo "fdpgen/layout.c: a return this fix does not know" >&2
   exit 1
 }
 
