@@ -155,6 +155,25 @@ case "$("${sdk}/bin/llvm-ar" t "${gv}/lib/libgraphviz.a")" in
     ;;
 esac
 
+# The C library the wasi-sdk links the module with is in it too, and two of
+# its parts ask for their notice: musl and cloudlibc. The wasi-sdk ships no
+# notice. LICENSE-musl and LICENSE-cloudlibc are wasi-libc's
+# libc-top-half/musl/COPYRIGHT and libc-bottom-half/cloudlibc/LICENSE at the
+# commit the sdk says it was built from, held here by their digests: a
+# wasi-sdk built from another commit stops the build until both are taken
+# again from that one, and the three lines below moved together.
+wasi_libc=2e6fb9d8ee0c
+musl_notice=b870108ec5e7790e9f9919064f1b9421d62d5f9b0e6c230c6adf7ea2da62e97b
+cloudlibc_notice=c8b789cf5a746611e6300a0cc7750dbf92b61912a709d04e639245f7290656d0
+grep -qxF "wasi-libc: ${wasi_libc}" "${sdk}/VERSION" || {
+  echo "the pinned wasi-sdk is not built from wasi-libc ${wasi_libc}: take LICENSE-musl and LICENSE-cloudlibc again from the commit its VERSION names" >&2
+  exit 1
+}
+printf '%s  %s\n' "${musl_notice}" "${root}/LICENSE-musl" "${cloudlibc_notice}" "${root}/LICENSE-cloudlibc" | sha256sum -c - > /dev/null || {
+  echo "LICENSE-musl or LICENSE-cloudlibc is not wasi-libc's notice at ${wasi_libc}" >&2
+  exit 1
+}
+
 mkdir -p "${work}/out"
 raw="${work}/out/graphviz.raw.wasm"
 
@@ -226,6 +245,24 @@ unknown="$(comm -13 <(echo "${allowed}") <(echo "${imported}"))"
 if [ -n "${unknown}" ]; then
   echo "the module imports what is neither a callback bind.c declares nor a WASI call build.sh lists:" >&2
   echo "${unknown}" >&2
+  exit 1
+fi
+
+# wasi-libc has two more parts under terms that ask for their notice,
+# emmalloc and musl-fts, and the module holds neither: no notice of theirs
+# is carried. A function of either stops the build with its name.
+functions="$("${wasm_dis}" "${raw}" | sed -n 's/^ *(func \$\([^ )]*\).*/\1/p' | sort)"
+case "${functions}" in
+  *dlmalloc*) ;;
+  *)
+    echo "the module has no dlmalloc: wasm-dis does not name its functions as this check reads them" >&2
+    exit 1
+    ;;
+esac
+unnoticed="$(grep '^emmalloc\|^fts_' <<< "${functions}" || true)"
+if [ -n "${unnoticed}" ]; then
+  echo "the module holds wasi-libc's emmalloc or musl-fts: carry its notice" >&2
+  echo "${unnoticed}" >&2
   exit 1
 fi
 

@@ -286,3 +286,8 @@ packcloser/graphviz release `pins.yaml` names: Graphviz is under the Eclipse Pub
 under terms of their own: its elliptic arcs (`lib/common/ellipse.c`, `LICENSE-ellipse`) and its
 random numbers (randomkit, `LICENSE-randomkit`). Each file is the notice that release ships, byte
 for byte, which the build of the module checks.
+
+The module also holds parts of the C library the wasi-sdk links it with, wasi-libc. Two of them
+are under terms that ask for their notice: musl, under the MIT license (`LICENSE-musl`), and
+cloudlibc, under a two-clause BSD license (`LICENSE-cloudlibc`). Each file is wasi-libc's notice
+at the commit the pinned wasi-sdk is built from, which the build of the module checks.
