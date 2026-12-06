@@ -303,8 +303,18 @@ func (g *Graph) NextEdge(e *Edge, n *Node) (*Edge, error) {
 	return toEdge(res), nil
 }
 
-func (g *Graph) Contains(o any) (bool, error) {
-	res, err := g.wasm.Contains(context.Background(), o)
+// Contains says whether the graph has obj: a node or an edge of it, or a
+// graph inside it, itself included. An object of another root is not in it.
+// obj is a *Graph, a *Node or a *Edge: anything else is ErrNotAnObject.
+func (g *Graph) Contains(obj any) (bool, error) {
+	self := g.wasm
+
+	object, err := objectOf(obj)
+	if err != nil {
+		return false, err
+	}
+
+	res, err := self.Contains(context.Background(), object)
 	if err != nil {
 		return false, err
 	}
@@ -316,38 +326,106 @@ func (g *Graph) Name() (string, error) {
 	return wasm.GraphNameOf(context.Background(), g.wasm)
 }
 
+// Delete takes obj out of the graph: a node with its edges, an edge, or a
+// subgraph of the graph, which is closed. From a root, a node or an edge
+// goes from every subgraph too and is freed; from a subgraph it leaves that
+// subgraph and those inside it, and stays in the root. What is freed is not
+// used again: the handle is dead.
+//
+// obj is a *Graph, a *Node or a *Edge: anything else is ErrNotAnObject. An
+// object the graph does not have (Contains) is ErrNotInGraph, one of another
+// root among them, and nothing is deleted. A subgraph is deleted from its
+// parent: from any other graph it is in, Graphviz refuses, and the error is
+// its report.
 func (g *Graph) Delete(obj any) error {
 	self := g.wasm
 
-	return checked(func(ctx context.Context) (int, error) {
-		return self.Delete(ctx, obj)
-	})
+	object, err := objectOf(obj)
+	if err != nil {
+		return err
+	}
+
+	deleted, err := deleteObject(self, object)
+	if err == nil && !deleted {
+		return ErrNotInGraph
+	}
+
+	return err
 }
 
+// DeleteSubGraph is Delete for a subgraph.
 func (g *Graph) DeleteSubGraph(sub *Graph) error {
-	self, other := g.wasm, sub.getWasm()
-
-	return checked(func(ctx context.Context) (int, error) {
-		return self.DeleteSubGraph(ctx, other)
-	})
+	return g.Delete(sub)
 }
 
+// DeleteNode is Delete for a node, and reports whether the graph had it: it
+// returns false and no error for a node the graph does not have.
 func (g *Graph) DeleteNode(n *Node) (bool, error) {
-	res, err := g.wasm.DeleteNode(context.Background(), n.getWasm())
+	self := g.wasm
+
+	object, err := objectOf(n)
 	if err != nil {
 		return false, err
 	}
 
-	return res == 1, nil
+	return deleteObject(self, object)
 }
 
+// DeleteEdge is Delete for an edge, and reports whether the graph had it: it
+// returns false and no error for an edge the graph does not have.
 func (g *Graph) DeleteEdge(e *Edge) (bool, error) {
-	res, err := g.wasm.DeleteEdge(context.Background(), e.getWasm())
+	self := g.wasm
+
+	object, err := objectOf(e)
 	if err != nil {
 		return false, err
 	}
 
-	return res == 1, nil
+	return deleteObject(self, object)
+}
+
+// objectOf is the module's graph, node or edge behind obj, which the module
+// is given in obj's place: handed a value of any other kind, or a handle
+// with no object behind it, it reads its address 0 for an object.
+func objectOf(obj any) (any, error) {
+	switch object := obj.(type) {
+	case *Graph:
+		if object != nil && object.wasm != nil {
+			return object.wasm, nil
+		}
+	case *Node:
+		if object != nil && object.wasm != nil {
+			return object.wasm, nil
+		}
+	case *Edge:
+		if object != nil && object.wasm != nil {
+			return object.wasm, nil
+		}
+	}
+
+	return nil, ErrNotAnObject
+}
+
+// deleteObject deletes object from graph when graph has it, and reports
+// whether it had. Graphviz answers the deletion of a node or an edge the
+// graph has not with a failure and no message, which a caller cannot tell
+// from any other: the graph is asked first, in one turn in the module with
+// the deletion, so that the answer still holds when the object is deleted.
+func deleteObject(graph *wasm.Graph, object any) (bool, error) {
+	had := false
+
+	err := checked(func(ctx context.Context) (int, error) {
+		has, err := graph.Contains(ctx, object)
+		if err != nil || has != 1 {
+			return 0, err
+		}
+
+		had = true
+
+		return graph.Delete(ctx, object)
+	})
+
+	return had && err == nil, err
 }
 
 func (g *Graph) Attr(kind int, name, value string) (*Symbol, error) {
@@ -1011,6 +1089,14 @@ func checked(call func(context.Context) (int, error)) error {
 // Graphviz reported follows it, so errors.Is tells a Graphviz failure from
 // any other and the text is still there to read.
 var ErrGraphviz = errors.New("graphviz")
+
+// ErrNotAnObject is returned by a call that takes a graph, a node or an edge
+// as any value, for a value that is none of them: a nil one, and a handle
+// with no object behind it, included.
+var ErrNotAnObject = errors.New("not a graph, a node or an edge")
+
+// ErrNotInGraph is returned by Delete for an object the graph does not have.
+var ErrNotInGraph = errors.New("the graph does not have it")
 
 // ErrNoGraph is the error of a DOT text that holds no graph and nothing
 // Graphviz reports as wrong: the end of the text came before a graph did.
