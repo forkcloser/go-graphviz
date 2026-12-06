@@ -39,6 +39,16 @@ func LayoutFreed(graph uint64) {
 	delete(layouts.rootsOf, graph)
 }
 
+// HasLayout says whether the graph has a layout of its own.
+func HasLayout(graph uint64) bool {
+	layouts.mu.Lock()
+	defer layouts.mu.Unlock()
+
+	_, has := layouts.rootsOf[graph]
+
+	return has
+}
+
 // RootClosed forgets the layouts of root's graphs, when root is closed with
 // them on: its address is the next graph's.
 func RootClosed(root uint64) {
@@ -82,4 +92,92 @@ func LaidOut(ctx context.Context, graph *Graph) (bool, error) {
 	}
 
 	return false, nil
+}
+
+// LayoutOverlaps says whether another graph that has a layout overlaps
+// graph: one graph is inside, one it is inside, as it is inside its root, or
+// one that has a node of its. Graphviz writes a layout on the nodes, and on
+// the subgraphs it draws, and each has one. ctx is the context of the
+// caller's stay in the module, as LaidOut's.
+//
+// When no other graph has a layout the module is not asked.
+func LayoutOverlaps(ctx context.Context, graph *Graph) (bool, error) {
+	if graph == nil {
+		return false, nil
+	}
+
+	layouts.mu.Lock()
+	count := len(layouts.rootsOf)
+	_, own := layouts.rootsOf[graph.getPtr()]
+	layouts.mu.Unlock()
+
+	if count == 0 || count == 1 && own {
+		return false, nil
+	}
+
+	root, err := graph.getRoot(ctx)
+	if err != nil {
+		return false, err
+	}
+
+	var others []uint64
+
+	layouts.mu.Lock()
+
+	for laidOut, its := range layouts.rootsOf {
+		if its == root.getPtr() && laidOut != graph.getPtr() {
+			others = append(others, laidOut)
+		}
+	}
+
+	layouts.mu.Unlock()
+
+	for _, other := range others {
+		overlap, err := overlaps(ctx, graph, newGraph(other))
+		if err != nil || overlap {
+			return overlap, err
+		}
+	}
+
+	return false, nil
+}
+
+// overlaps says whether one of two graphs of a root is inside the other, or
+// they have a node in common.
+func overlaps(ctx context.Context, one, other *Graph) (bool, error) {
+	// A graph has the graphs inside it, itself included.
+	for _, pair := range [2][2]*Graph{{one, other}, {other, one}} {
+		has, err := pair[0].Contains(ctx, pair[1])
+		if err != nil || has == 1 {
+			return has == 1, err
+		}
+	}
+
+	// The fewer nodes are walked.
+	nodes, err := one.NodeNum(ctx)
+	if err != nil {
+		return false, err
+	}
+
+	otherNodes, err := other.NodeNum(ctx)
+	if err != nil {
+		return false, err
+	}
+
+	if otherNodes < nodes {
+		one, other = other, one
+	}
+
+	node, err := one.FirstNode(ctx)
+	for err == nil && node != nil {
+		var shared *Node
+
+		if shared, err = other.SubNode(ctx, node, 0); err != nil || shared != nil {
+			return shared != nil, err
+		}
+
+		node, err = one.NextNode(ctx, node)
+	}
+
+	return false, err
 }
