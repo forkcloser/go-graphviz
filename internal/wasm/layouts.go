@@ -2,6 +2,7 @@ package wasm
 
 import (
 	"context"
+	"errors"
 	"sync"
 )
 
@@ -13,14 +14,19 @@ import (
 // A caller that reads it and then acts holds the module across both
 // (Exclusive), so that no layout is made between the two; the mutex only
 // keeps the map whole.
+//
+// contextsOf is the context that made each of those layouts, by its
+// address: a layout's texts are set in fonts its context keeps, so the
+// context frees its layouts as it closes.
 var layouts = struct { //nolint:gochecknoglobals // the module is one per process, and so are its layouts
-	mu      sync.Mutex
-	rootsOf map[uint64]uint64
-}{rootsOf: map[uint64]uint64{}}
+	mu         sync.Mutex
+	rootsOf    map[uint64]uint64
+	contextsOf map[uint64]uint64
+}{rootsOf: map[uint64]uint64{}, contextsOf: map[uint64]uint64{}}
 
-// LayoutMade records that the graph, whose root is root, has a layout. No
-// graph, at address 0, has none.
-func LayoutMade(graph, root uint64) {
+// LayoutMade records that the graph, whose root is root, has a layout that
+// the context at maker made. No graph, at address 0, has none.
+func LayoutMade(graph, root, maker uint64) {
 	if graph == 0 {
 		return
 	}
@@ -29,6 +35,7 @@ func LayoutMade(graph, root uint64) {
 	defer layouts.mu.Unlock()
 
 	layouts.rootsOf[graph] = root
+	layouts.contextsOf[graph] = maker
 }
 
 // LayoutFreed records that the graph has no layout.
@@ -37,6 +44,39 @@ func LayoutFreed(graph uint64) {
 	defer layouts.mu.Unlock()
 
 	delete(layouts.rootsOf, graph)
+	delete(layouts.contextsOf, graph)
+}
+
+// FreeLayoutsOf frees the layouts the context made, as it closes: read
+// after it, their fonts are freed memory. ctx is the context of the
+// caller's stay in the module, which holds it across the frees and the
+// close.
+func FreeLayoutsOf(ctx context.Context, maker *Context) error {
+	layouts.mu.Lock()
+
+	var made []uint64
+
+	for graph, its := range layouts.contextsOf {
+		if its == maker.getPtr() {
+			made = append(made, graph)
+		}
+	}
+
+	layouts.mu.Unlock()
+
+	var failed error
+
+	for _, graph := range made {
+		if _, err := maker.FreeLayout(ctx, newGraph(graph)); err != nil {
+			failed = errors.Join(failed, err)
+
+			continue
+		}
+
+		LayoutFreed(graph)
+	}
+
+	return failed
 }
 
 // HasLayout says whether the graph has a layout of its own.
@@ -58,6 +98,7 @@ func RootClosed(root uint64) {
 	for graph, its := range layouts.rootsOf {
 		if its == root {
 			delete(layouts.rootsOf, graph)
+			delete(layouts.contextsOf, graph)
 		}
 	}
 }

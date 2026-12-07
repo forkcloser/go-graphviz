@@ -71,6 +71,11 @@ func NewWithPlugins(ctx context.Context, plugins ...Plugin) (*Context, error) {
 // context return ErrClosed. From inside a layout or a render, by a callback
 // of it, Close returns ErrInProgress and the context stays open.
 //
+// Close frees the layouts the context made: a graph it laid out has no
+// layout after it, to render or to free, and is changed again. The texts
+// of a layout are set in fonts its context keeps: left on the graph, the
+// layout was drawn from freed memory by another context.
+//
 // The whole of it is one turn in the module, as the closed check of Layout
 // and RenderData is part of theirs: a context may be closed from one
 // goroutine while another renders with it, and the render is then whole or
@@ -87,7 +92,14 @@ func (c *Context) Close() error {
 			return ErrInProgress
 		}
 
-		_, err := c.gvc.FreeContext(ctx)
+		// Before the context: its layouts' texts are set in fonts it
+		// keeps.
+		err := wasm.FreeLayoutsOf(ctx, c.gvc)
+
+		if _, freeErr := c.gvc.FreeContext(ctx); err == nil {
+			err = freeErr
+		}
+
 		c.gvc = nil
 
 		if c.list != nil {
@@ -203,7 +215,7 @@ func (c *Context) Layout(ctx context.Context, graph *cgraph.Graph, engine string
 
 		// From here the graph has what the layout left on it, whatever the
 		// layout returns, until it is freed.
-		wasm.LayoutMade(wasm.WasmPtr(toGraphWasm(graph)), rootOf(graph))
+		wasm.LayoutMade(wasm.WasmPtr(toGraphWasm(graph)), rootOf(graph), wasm.WasmPtr(c.gvc))
 
 		// A layout that fails leaves Graphviz's state neither the last
 		// graph's nor this one's: nothing is to be rendered from it.
@@ -243,6 +255,12 @@ func (c *Context) Layout(ctx context.Context, graph *cgraph.Graph, engine string
 // ErrNotLaidOutLast, and nothing is written. Nor is one rendered from
 // inside a layout or a render, by a callback of it: ErrInProgress.
 //
+// The graph rendered is one a Layout was given: the root of a subgraph
+// that was laid out, or a subgraph of a root that was, has no layout of its
+// own, and the error is ErrNotLaidOutLast. So has a graph whose layout's
+// context is closed, which freed it. A layout is rendered by the context
+// that made it or by another.
+//
 // ctx is honoured until the render starts, as Layout's is; a render that is
 // running is not interrupted.
 func (c *Context) RenderData(ctx context.Context, graph *cgraph.Graph, format string, w io.Writer) error {
@@ -261,13 +279,8 @@ func (c *Context) RenderData(ctx context.Context, graph *cgraph.Graph, format st
 			return err
 		}
 
-		if wasm.Busy() {
-			return ErrInProgress
-		}
-
-		// No graph is no graph laid out, which Graphviz says itself.
-		if graph != nil && rootOf(graph) != laidOutLast {
-			return ErrNotLaidOutLast
+		if err := renderable(graph); err != nil {
+			return err
 		}
 
 		defer c.releasePages()
@@ -299,6 +312,28 @@ func (c *Context) RenderData(ctx context.Context, graph *cgraph.Graph, format st
 	}
 
 	return reported
+}
+
+// renderable is why graph is not rendered now, if it is not. The caller is
+// in its turn in the module.
+func renderable(graph *cgraph.Graph) error {
+	if wasm.Busy() {
+		return ErrInProgress
+	}
+
+	// No graph is no graph laid out, which Graphviz says itself.
+	if graph != nil && rootOf(graph) != laidOutLast {
+		return ErrNotLaidOutLast
+	}
+
+	// A layout puts its drawing on the graph's root too, which Graphviz
+	// then takes for laid out: drawn, the root of a subgraph laid out
+	// trapped the module.
+	if graph != nil && !wasm.HasLayout(wasm.WasmPtr(toGraphWasm(graph))) {
+		return ErrNotLaidOutLast
+	}
+
+	return nil
 }
 
 // RenderImage renders g in format and returns the image. For PNG with the
@@ -345,9 +380,10 @@ func (c *Context) RenderFilename(ctx context.Context, graph *cgraph.Graph, forma
 }
 
 // FreeLayout frees the layout a Layout left on the graph, whatever ctx
-// says, and on a closed context too: the layout is the graph's. A graph
-// that has no layout of its own is left as it is: freed all the same, a
-// cluster lost what the layout of the graph it is inside had put on it.
+// says, and whichever context made it, this one closed or not: the layout
+// is the graph's. A graph that has no layout of its own is left as it is,
+// one whose layout went with its context among them: freed all the same,
+// a cluster lost what the layout of the graph it is inside had put on it.
 //
 // From inside a layout or a render of a graph of the same root, by a
 // callback of it, FreeLayout frees nothing and returns ErrInProgress.
@@ -580,10 +616,18 @@ var ErrReported = errors.New("reported, and the call went on to its end")
 // its own, one set for the process, which the next layout replaces and a
 // render reads. Rendering another graph from them traps the module.
 //
-// The graph keeps its layout, to free. Laid out again, which frees that
+// Such a graph keeps its layout, to free. Laid out again, which frees that
 // layout first, it is the one to render. After a layout that failed there
 // is no graph to render. Inside Exclusive, no other goroutine's layout
 // takes a graph's place.
+//
+// It is returned too for a graph that has no layout of its own, the one
+// laid out last or not: the root of a subgraph that was laid out, a
+// subgraph of a root that was, and a graph whose layout went with the
+// context that made it, at its Close. There is no layout of that graph to
+// free. It is laid out, and then rendered; in the first two cases the
+// layout that is there, the subgraph's or the root's, is freed before, or
+// Layout returns ErrOverlap.
 var ErrNotLaidOutLast = errors.New("the graph is not the one laid out last")
 
 // ErrInProgress is returned by a call made from inside a layout or a

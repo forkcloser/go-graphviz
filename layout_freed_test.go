@@ -112,10 +112,10 @@ func TestALayoutThatDidNotStartFreesNothing(t *testing.T) {
 	}
 }
 
-// FreeLayout frees the layout of a graph whose context was closed first, two
-// deferred calls in the other order: Graphviz frees a layout without its
-// context. It did nothing then, and the layout stayed in the module, some
-// 2.7 KiB for three nodes.
+// A context closed with a layout on, then the layout's FreeLayout, two
+// deferred calls in the other order, leave nothing: the close frees the
+// layout and the free finds none. The free did nothing on a closed context
+// and the layout stayed in the module, some 2.7 KiB for three nodes.
 func TestFreeLayoutAfterItsContextClosed(t *testing.T) {
 	if !alone(t) {
 		return
