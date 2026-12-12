@@ -143,6 +143,11 @@ func Exclusive(ctx context.Context, calls func() error) error {
 // A layout the graph already has is freed first: laying a graph out again
 // needs no FreeLayout between the two.
 //
+// Until its layout is freed, the graph is not added to nor taken from, nor
+// are the other graphs of its root, which share its nodes: the calls that
+// would return cgraph.ErrLaidOut. Graphviz's layout points at what it laid
+// out and knows no other.
+//
 // The graph a Layout lays out is the one the process can render, until the
 // next Layout of any graph on any context: see ErrNotLaidOutLast, and
 // Exclusive, which keeps the layouts of other goroutines out.
@@ -172,6 +177,10 @@ func (c *Context) Layout(ctx context.Context, graph *cgraph.Graph, engine string
 
 		mark := wasm.ErrorMark()
 		ran = true
+
+		// From here the graph has what the layout left on it, whatever the
+		// layout returns, until it is freed.
+		wasm.LayoutMade(wasm.WasmPtr(toGraphWasm(graph)), rootOf(graph))
 
 		// A layout that fails leaves Graphviz's state neither the last
 		// graph's nor this one's: nothing is to be rendered from it.
@@ -319,6 +328,8 @@ func (c *Context) FreeLayout(ctx context.Context, graph *cgraph.Graph) error {
 		if err != nil {
 			return err
 		}
+
+		wasm.LayoutFreed(wasm.WasmPtr(toGraphWasm(graph)))
 
 		return outcome(res, mark)
 	})
