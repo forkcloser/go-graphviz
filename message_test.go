@@ -196,11 +196,11 @@ func TestAFailedCallReportsGraphvizsCode(t *testing.T) {
 }
 
 // A call's error is its own when other goroutines' calls fail beside it.
-// One goroutine deletes a node of another graph, which Graphviz refuses
-// with a message; another sets an attribute nobody declared, which it
-// refuses without one. Read after the call had left the module, the
-// message of the one was taken by the other, and the first was left with
-// none.
+// One goroutine deletes a subgraph from a graph that is not its parent,
+// which Graphviz refuses with a message; another sets an attribute nobody
+// declared, which it refuses without one. Read after the call had left the
+// module, the message of the one was taken by the other, and the first was
+// left with none.
 func TestACallsErrorIsItsOwnAmongGoroutines(t *testing.T) {
 	gv, err := graphviz.New(t.Context())
 	if err != nil {
@@ -223,9 +223,15 @@ func TestACallsErrorIsItsOwnAmongGoroutines(t *testing.T) {
 
 	t.Cleanup(func() { closeOrError(t, other.Close) })
 
-	stranger, err := other.CreateNodeByName("stranger")
-	if err != nil || stranger == nil {
-		t.Fatalf("no node to delete: %v", err)
+	child, err := mine.CreateSubGraphByName("child")
+	if err != nil || child == nil {
+		t.Fatalf("no subgraph: %v", err)
+	}
+
+	// In the graph, and not its own: its parent is the subgraph.
+	grandchild, err := child.CreateSubGraphByName("grandchild")
+	if err != nil || grandchild == nil {
+		t.Fatalf("no subgraph to delete: %v", err)
 	}
 
 	const rounds = 20000
@@ -238,7 +244,7 @@ func TestACallsErrorIsItsOwnAmongGoroutines(t *testing.T) {
 
 	group.Go(func() {
 		for range rounds {
-			err := mine.Delete(stranger)
+			err := mine.Delete(grandchild)
 			if err == nil || !strings.Contains(err.Error(), "agdelete on wrong graph") {
 				deleted.CompareAndSwap(nil, &err)
 
@@ -261,7 +267,7 @@ func TestACallsErrorIsItsOwnAmongGoroutines(t *testing.T) {
 	group.Wait()
 
 	if wrong := deleted.Load(); wrong != nil {
-		t.Errorf("deleting another graph's node returned %v, want Graphviz's own message", *wrong)
+		t.Errorf("deleting a subgraph's subgraph returned %v, want Graphviz's own message", *wrong)
 	}
 
 	if wrong := set.Load(); wrong != nil {
