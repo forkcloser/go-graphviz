@@ -1205,14 +1205,6 @@ void wasm_bridge_get_Attr_str(Agattr_t *recv, GoSlice ** ret) {GoSlice *v = (GoS
   *ret = v;
 }
 
-WASM_EXPORT(wasm_bridge_set_Attr_str)
-void wasm_bridge_set_Attr_str(Agattr_t *recv, GoSlice * v) {
-  recv->str = (char **)malloc(sizeof(char *) * v->len);
-  for (int i = 0; i < v->len; i++) {
-    void *elem = ((void **)v->data)[i * 2];
-    memcpy(&recv->str[i], elem, sizeof(char *));
-  }
-}
 
 WASM_EXPORT(wasm_bridge_new_Sym)
 void *wasm_bridge_new_Sym() {
@@ -1361,9 +1353,11 @@ void wasm_bridge_get_Context_apis(GVC_t *recv, GoSlice ** ret) {GoSlice *v = (Go
 
 WASM_EXPORT(wasm_bridge_set_Context_apis)
 void wasm_bridge_set_Context_apis(GVC_t *recv, GoSlice * v) {
-  for (int i = 0; i < v->len; i++) {
+  // No more than the array holds, and each element as the array has it: the
+  // array's own type may be narrower than the one its elements come in.
+  for (int i = 0; i < v->len && i < 5; i++) {
     void *elem = ((void **)v->data)[i * 2];
-    memcpy(&recv->apis[i], elem, sizeof(gvplugin_available_t *));
+    recv->apis[i] = (gvplugin_available_t *)elem;
   }
 }
 
@@ -1383,9 +1377,11 @@ void wasm_bridge_get_Context_api(GVC_t *recv, GoSlice ** ret) {GoSlice *v = (GoS
 
 WASM_EXPORT(wasm_bridge_set_Context_api)
 void wasm_bridge_set_Context_api(GVC_t *recv, GoSlice * v) {
-  for (int i = 0; i < v->len; i++) {
+  // No more than the array holds, and each element as the array has it: the
+  // array's own type may be narrower than the one its elements come in.
+  for (int i = 0; i < v->len && i < 5; i++) {
     void *elem = ((void **)v->data)[i * 2];
-    memcpy(&recv->api[i], elem, sizeof(gvplugin_available_t *));
+    recv->api[i] = (gvplugin_available_t *)elem;
   }
 }
 
@@ -1776,14 +1772,6 @@ void wasm_bridge_get_ObjectState_rawstyle(obj_state_t *recv, GoSlice ** ret) {Go
   *ret = v;
 }
 
-WASM_EXPORT(wasm_bridge_set_ObjectState_rawstyle)
-void wasm_bridge_set_ObjectState_rawstyle(obj_state_t *recv, GoSlice * v) {
-  recv->rawstyle = (char **)malloc(sizeof(char *) * v->len);
-  for (int i = 0; i < v->len; i++) {
-    void *elem = ((void **)v->data)[i * 2];
-    memcpy(&recv->rawstyle[i], elem, sizeof(char *));
-  }
-}
 
 WASM_EXPORT(wasm_bridge_get_ObjectState_label)
 void wasm_bridge_get_ObjectState_label(obj_state_t *recv, GoString ** ret) {
@@ -2108,9 +2096,11 @@ void wasm_bridge_get_Color_rgba_double(gvcolor_t *recv, GoSlice ** ret) {GoSlice
 
 WASM_EXPORT(wasm_bridge_set_Color_rgba_double)
 void wasm_bridge_set_Color_rgba_double(gvcolor_t *recv, GoSlice * v) {
-  for (int i = 0; i < v->len; i++) {
+  // No more than the array holds, and each element as the array has it: the
+  // array's own type may be narrower than the one its elements come in.
+  for (int i = 0; i < v->len && i < 4; i++) {
     void *elem = ((void **)v->data)[i * 2];
-    memcpy(&recv->u.RGBA[i], elem, sizeof(double));
+    recv->u.RGBA[i] = *(double *)elem;
   }
 }
 
@@ -2130,9 +2120,11 @@ void wasm_bridge_get_Color_hsva(gvcolor_t *recv, GoSlice ** ret) {GoSlice *v = (
 
 WASM_EXPORT(wasm_bridge_set_Color_hsva)
 void wasm_bridge_set_Color_hsva(gvcolor_t *recv, GoSlice * v) {
-  for (int i = 0; i < v->len; i++) {
+  // No more than the array holds, and each element as the array has it: the
+  // array's own type may be narrower than the one its elements come in.
+  for (int i = 0; i < v->len && i < 4; i++) {
     void *elem = ((void **)v->data)[i * 2];
-    memcpy(&recv->u.HSVA[i], elem, sizeof(double));
+    recv->u.HSVA[i] = *(double *)elem;
   }
 }
 
@@ -2152,9 +2144,11 @@ void wasm_bridge_get_Color_rgba_uint(gvcolor_t *recv, GoSlice ** ret) {GoSlice *
 
 WASM_EXPORT(wasm_bridge_set_Color_rgba_uint)
 void wasm_bridge_set_Color_rgba_uint(gvcolor_t *recv, GoSlice * v) {
-  for (int i = 0; i < v->len; i++) {
+  // No more than the array holds, and each element as the array has it: the
+  // array's own type may be narrower than the one its elements come in.
+  for (int i = 0; i < v->len && i < 4; i++) {
     void *elem = ((void **)v->data)[i * 2];
-    memcpy(&recv->u.rgba[i], elem, sizeof(unsigned int));
+    recv->u.rgba[i] = *(unsigned int *)elem;
   }
 }
 
@@ -2174,9 +2168,11 @@ void wasm_bridge_get_Color_rgba_int(gvcolor_t *recv, GoSlice ** ret) {GoSlice *v
 
 WASM_EXPORT(wasm_bridge_set_Color_rgba_int)
 void wasm_bridge_set_Color_rgba_int(gvcolor_t *recv, GoSlice * v) {
-  for (int i = 0; i < v->len; i++) {
+  // No more than the array holds, and each element as the array has it: the
+  // array's own type may be narrower than the one its elements come in.
+  for (int i = 0; i < v->len && i < 4; i++) {
     void *elem = ((void **)v->data)[i * 2];
-    memcpy(&recv->u.rrggbbaa[i], elem, sizeof(int));
+    recv->u.rrggbbaa[i] = *(int *)elem;
   }
 }
 

@@ -107,10 +107,12 @@ void wasm_bridge_get_{{ .Name }}({{ .ReceiverType }} *recv, {{ .Value.GoType }}*
   {{- end }}
 }
 {{ end }}
+{{- if .HasSetter }}
 WASM_EXPORT(wasm_bridge_set_{{ .Name }})
 void wasm_bridge_set_{{ .Name }}({{ .ReceiverType }} *recv, {{ .Value.WasmType }} v) {
   {{- template "toCValue" (map "Value" .Value "Dst" .Value.Src "Src" "v" ) }}
 }
+{{- end }}
 {{- end }}
 {{ end }}
 {{- end }}
@@ -178,9 +180,19 @@ void wasm_bridge_{{ .Name }}({{- range .Args -}}{{- .Value.WasmType }} _arg{{- .
 
 {{- define "toCValue" -}}
   {{- if .Value.IsSlice }}
-  {{- if not .Value.FixedArrayNum }}
+  {{- if .Value.FixedArrayNum }}
+  // No more than the array holds, and each element as the array has it: the
+  // array's own type may be narrower than the one its elements come in.
+  for (int i = 0; i < {{ .Src }}->len && i < {{ .Value.FixedArrayNum }}; i++) {
+    void *elem = ((void **){{ .Src }}->data)[i * 2];
+    {{- if .Value.Elem.IsPtrValue }}
+    {{ .Dst }}[i] = ({{ .Value.Elem.CType }})elem;
+    {{- else }}
+    {{ .Dst }}[i] = *({{ .Value.Elem.CType }} *)elem;
+    {{- end }}
+  }
+  {{- else }}
   {{ .Dst }} = ({{ .Value.CType }})malloc(sizeof({{ .Value.Elem.CType }}) * {{ .Src }}->len);
-  {{- end }}
   for (int i = 0; i < {{ .Src }}->len; i++) {
     void *elem = ((void **){{ .Src }}->data)[i * 2];
     {{- if .Value.IsPtrValue }}
@@ -189,6 +201,7 @@ void wasm_bridge_{{ .Name }}({{- range .Args -}}{{- .Value.WasmType }} _arg{{- .
     memcpy(&{{ .Dst }}[i], elem, sizeof({{ .Value.Elem.CType }}));
     {{- end }}
   }
+  {{- end }}
   {{- else }}
   {{ .Dst }} = {{ .Value.Converter }}{{ .Src }};
   {{- end }}

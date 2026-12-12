@@ -57,6 +57,26 @@ func TestChurnDoesNotGrowMemory(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// The slice a setter of an array builds for the call is freed with it.
+	color, colorErr := wasm.NewColor(ctx)
+	if colorErr != nil {
+		t.Fatal(colorErr)
+	}
+
+	churn("Color.SetRgbaDouble", 20000, func() error {
+		return color.SetRgbaDouble([]float64{0.25, 0.5, 0.75, 1})
+	})
+	churn("Color.SetRgbaInt", 20000, func() error {
+		return color.SetRgbaInt([]int{7, 2, 65535, 9})
+	})
+	churn("Color.SetRgbaUint, of no element", 20000, func() error {
+		return color.SetRgbaUint([]uint{})
+	})
+
+	if freeErr := wasm.Free(ctx, wasm.WasmPtr(color)); freeErr != nil {
+		t.Fatal(freeErr)
+	}
+
 	churn("parse and close", 2000, func() error {
 		g, err := wasm.MemRead(ctx, "digraph { a -> b -> c; d -> a }")
 		if err != nil {
