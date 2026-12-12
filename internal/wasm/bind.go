@@ -2754,7 +2754,7 @@ func (m *WasmModule) invoke(ctx context.Context, name string, args ...uint64) ([
 		return nil, *trap
 	}
 	fn, done := m.function(name)
-	ret, err := fn.Call(ctx, args...)
+	ret, err := runModule(ctx, fn, args)
 	done()
 	if err != nil {
 		// Whatever stopped the call left Graphviz's heap and globals where
@@ -2781,6 +2781,16 @@ func (m *WasmModule) invoke(ctx context.Context, name string, args ...uint64) ([
 		return nil, err
 	}
 	return ret, nil
+}
+
+// runModule is where the module's code runs, and nowhere else. It is a
+// frame of its own, never inlined: a goroutine that has it on its stack is
+// inside the module, which is how the lock knows its holder without having
+// asked (reentrantLock.held).
+//
+//go:noinline
+func runModule(ctx context.Context, fn api.Function, args []uint64) ([]uint64, error) {
+	return fn.Call(ctx, args...)
 }
 
 // malloc allocates size bytes in the module. A size past the 32-bit address
