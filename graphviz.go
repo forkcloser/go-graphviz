@@ -315,6 +315,14 @@ func Version() (string, error) {
 // SetWarningWriter names where Graphviz's warnings go, as the lines Graphviz
 // prints them; nil drops them, which is the default. Errors are not written
 // there: the call that caused one returns it.
+//
+// The writer is called from inside the call that Graphviz warns during, a
+// fragment of the line at a time, and may use the API there as a render's
+// callback does: what its own calls report is theirs.
+//
+// SetWarningWriter does not wait for a write in progress: the writer it
+// replaces may still be written the fragment it was being written when
+// SetWarningWriter returns.
 func SetWarningWriter(w io.Writer) {
 	wasm.SetWarningWriter(w)
 }

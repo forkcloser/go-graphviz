@@ -297,6 +297,27 @@ func RouteMessages(ctx context.Context) error {
 
 // onMessage receives one fragment of Graphviz's message stream.
 func onMessage(_ context.Context, fragment string) (int, error) {
+	writer := filed(fragment)
+	if writer == nil {
+		return 0, nil
+	}
+
+	// The writer is the program's, and may call back into Graphviz, which
+	// reports through here: it is called with the lock given back, and the
+	// message in progress is the warning again once it returns.
+	_, _ = io.WriteString(writer, fragment)
+
+	messageMu.Lock()
+	messageLevel = levelWarning
+	messageMu.Unlock()
+
+	return 0, nil
+}
+
+// filed takes one fragment of the message stream in: the level of the
+// message in progress, or an error's text, which is kept. It returns the
+// writer a warning's fragment goes to, and nil for any other.
+func filed(fragment string) io.Writer {
 	messageMu.Lock()
 	defer messageMu.Unlock()
 
@@ -315,15 +336,15 @@ func onMessage(_ context.Context, fragment string) (int, error) {
 		if messageLevel == levelError {
 			lastErrorText.WriteString(fragment)
 
-			return 0, nil
+			return nil
 		}
 	}
 
 	if messageLevel == levelWarning {
-		_, _ = io.WriteString(warningWriter, fragment)
+		return warningWriter
 	}
 
-	return 0, nil
+	return nil
 }
 
 // dropErrors forgets the errors Graphviz reported and no call read.
@@ -449,7 +470,8 @@ func MemorySize() uint32 {
 }
 
 // SetWarningWriter names where Graphviz's warnings go, as the lines
-// Graphviz prints them ("Warning: ..."); nil drops them, the default.
+// Graphviz prints them ("Warning: ..."); nil drops them, the default. It
+// does not wait for a write in progress, which is made with no lock held.
 func SetWarningWriter(w io.Writer) {
 	messageMu.Lock()
 	defer messageMu.Unlock()
