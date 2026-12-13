@@ -68,7 +68,8 @@ func NewWithPlugins(ctx context.Context, plugins ...Plugin) (*Context, error) {
 // context again in the module every instance shares and released the
 // plugins a second time, the default ones the process's, and every PNG and
 // JPEG rendered after it was empty. Layout and RenderData on a closed
-// context return ErrClosed.
+// context return ErrClosed. From inside a layout or a render, by a callback
+// of it, Close returns ErrInProgress and the context stays open.
 //
 // The whole of it is one turn in the module, as the closed check of Layout
 // and RenderData is part of theirs: a context may be closed from one
@@ -80,6 +81,10 @@ func (c *Context) Close() error {
 	return wasm.Exclusive(context.Background(), func(ctx context.Context) error {
 		if c.gvc == nil {
 			return nil
+		}
+
+		if wasm.Busy() {
+			return ErrInProgress
 		}
 
 		_, err := c.gvc.FreeContext(ctx)
@@ -151,6 +156,9 @@ func Exclusive(ctx context.Context, calls func() error) error {
 // A graph is not laid out while a graph it overlaps has a layout, on
 // whatever context: the error is ErrOverlap, and nothing is laid out.
 //
+// Nor is one laid out from inside a layout or a render, by a callback of
+// it: the error is ErrInProgress.
+//
 // The graph a Layout lays out is the one the process can render, until the
 // next Layout of any graph on any context: see ErrNotLaidOutLast, and
 // Exclusive, which keeps the layouts of other goroutines out.
@@ -175,6 +183,10 @@ func (c *Context) Layout(ctx context.Context, graph *cgraph.Graph, engine string
 
 		// Before the graph's own layout is freed: refused, the graph is as
 		// it was.
+		if wasm.Busy() {
+			return ErrInProgress
+		}
+
 		if err := overlap(ctx, graph); err != nil {
 			return err
 		}
@@ -196,6 +208,8 @@ func (c *Context) Layout(ctx context.Context, graph *cgraph.Graph, engine string
 		// A layout that fails leaves Graphviz's state neither the last
 		// graph's nor this one's: nothing is to be rendered from it.
 		laidOutLast = 0
+
+		defer wasm.Begin(rootOf(graph))()
 
 		res, err := c.gvc.Layout(ctx, toGraphWasm(graph), engine)
 		if err != nil {
@@ -226,7 +240,8 @@ func (c *Context) Layout(ctx context.Context, graph *cgraph.Graph, engine string
 // writes the result to w. An error that is ErrReported comes after the
 // write: the render is whole, and Graphviz reported an error during it.
 // A graph that is not the one laid out last is not rendered: the error is
-// ErrNotLaidOutLast, and nothing is written.
+// ErrNotLaidOutLast, and nothing is written. Nor is one rendered from
+// inside a layout or a render, by a callback of it: ErrInProgress.
 //
 // ctx is honoured until the render starts, as Layout's is; a render that is
 // running is not interrupted.
@@ -246,12 +261,17 @@ func (c *Context) RenderData(ctx context.Context, graph *cgraph.Graph, format st
 			return err
 		}
 
+		if wasm.Busy() {
+			return ErrInProgress
+		}
+
 		// No graph is no graph laid out, which Graphviz says itself.
 		if graph != nil && rootOf(graph) != laidOutLast {
 			return ErrNotLaidOutLast
 		}
 
 		defer c.releasePages()
+		defer wasm.Begin(rootOf(graph))()
 
 		mark := wasm.ErrorMark()
 
@@ -328,6 +348,9 @@ func (c *Context) RenderFilename(ctx context.Context, graph *cgraph.Graph, forma
 // says, and on a closed context too: the layout is the graph's. A graph
 // that has no layout of its own is left as it is: freed all the same, a
 // cluster lost what the layout of the graph it is inside had put on it.
+//
+// From inside a layout or a render of a graph of the same root, by a
+// callback of it, FreeLayout frees nothing and returns ErrInProgress.
 func (c *Context) FreeLayout(ctx context.Context, graph *cgraph.Graph) error {
 	// The call and the reading of what Graphviz reported are one turn in
 	// the module: read after it, the report of a layout another goroutine
@@ -335,6 +358,10 @@ func (c *Context) FreeLayout(ctx context.Context, graph *cgraph.Graph) error {
 	// whatever ctx says, as every free does: a layout kept because its
 	// context was done would stay in the module for good.
 	return wasm.Exclusive(context.WithoutCancel(ctx), func(ctx context.Context) error {
+		if wasm.BusyWith(rootOf(graph)) {
+			return ErrInProgress
+		}
+
 		// Graphviz frees what it finds on the graph, and a graph inside
 		// one that has a layout carries part of that layout: a cluster's
 		// label and box are its root's.
@@ -374,6 +401,12 @@ func (c *Context) renderImageDirect(
 	)
 
 	err := wasm.Exclusive(ctx, func(ctx context.Context) error {
+		// Before the renderer is told anything: it may be the one a render
+		// in progress draws with.
+		if wasm.Busy() {
+			return ErrInProgress
+		}
+
 		renderer.imageOnly = true
 		renderer.last = nil
 
@@ -552,6 +585,26 @@ var ErrReported = errors.New("reported, and the call went on to its end")
 // is no graph to render. Inside Exclusive, no other goroutine's layout
 // takes a graph's place.
 var ErrNotLaidOutLast = errors.New("the graph is not the one laid out last")
+
+// ErrInProgress is returned by a call made from inside a layout or a
+// render, by one of its callbacks (a RenderEngine method, a font loader, an
+// image loader), that would take Graphviz, the graph or its layout from
+// under that call:
+//
+//   - Layout and the renders, of any graph: Graphviz lays out and renders
+//     one graph at a time, from variables that are one set for the process.
+//     A layout started from inside a layout trapped the module, and one
+//     started from inside a render changed what the render drew.
+//   - FreeLayout of a graph of the root being laid out or rendered, and
+//     cgraph.Graph.Close of that root: they are read to the end of the call.
+//     Another root's layout is freed, and another root closed.
+//   - Close of a context, of any: a layout is read with the context that
+//     made it, and which one that was is not kept. A context made inside a
+//     callback is closed after it.
+//
+// Nothing is done: the callback returns, and the call is made once the
+// layout or the render has.
+var ErrInProgress = wasm.ErrInProgress
 
 // ErrOverlap is returned by a Layout of a graph that overlaps one that has a
 // layout. Two graphs overlap when one is inside the other, as every
