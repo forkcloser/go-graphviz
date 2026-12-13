@@ -427,6 +427,7 @@ type CExportField struct {
 	Value        *CValue
 	ArrayNum     uint64
 	HasGetter    bool
+	HasSetter    bool
 }
 
 type CExportEnum struct {
@@ -500,6 +501,7 @@ func (f *CFile) toExportTypes(msg *Message) []*CExportType {
 			Type:      typeText,
 			ArrayNum:  field.Type.ArrayNum,
 			HasGetter: field.Rule == nil || field.Rule.HasGetter,
+			HasSetter: !field.Type.IsStringArray(),
 		})
 	}
 	ret = append(ret, exportType)

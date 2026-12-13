@@ -296,6 +296,7 @@ type GoExportField struct {
 	Dst       string
 	Value     *GoValue
 	HasGetter bool
+	HasSetter bool
 }
 
 type GoExportEnumValue struct {
@@ -382,6 +383,7 @@ func (f *GoFile) toExportTypes(m *Message) []*GoExportType {
 			WasmName:  field.FullName(),
 			GoName:    toPublicGoVariable(field.Name),
 			HasGetter: field.Rule == nil || field.Rule.HasGetter,
+			HasSetter: !field.Type.IsStringArray(),
 		})
 	}
 	return append(ret, exportType)

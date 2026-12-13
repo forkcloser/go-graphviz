@@ -878,8 +878,14 @@ var (
 	EdgeObjectType      ObjectType = ObjectType(wasm.EDGE_OBJTYPE)
 )
 
-// Color is a Graphviz color in the module's memory. Its setters panic when
-// the module fails, as its getters do.
+// Color is a Graphviz color in the module's memory: a type, and the value
+// in the one form the type names (Graphviz's gvcolor_t is a union). The
+// forms share their memory: a setter writes its form over the others, and
+// does not change the type, which SetType sets. Its setters panic when the
+// module fails, as its getters do.
+//
+// The color a RenderEngine's ResolveColor is given is the job's own: what
+// the method sets is what the drawing methods then read from the object.
 type Color struct {
 	wasm *wasm.Color
 }
@@ -897,9 +903,26 @@ func (c *Color) RGBADouble() [4]float64 {
 	return [4]float64{res[0], res[1], res[2], res[3]}
 }
 
+// SetRGBADouble sets the red, green, blue and alpha of an RGBADouble color,
+// each from 0 to 1.
+func (c *Color) SetRGBADouble(v [4]float64) {
+	if err := c.wasm.SetRgbaDouble(v[:]); err != nil {
+		panic(err)
+	}
+}
+
 func (c *Color) RGBAUint() [4]uint {
 	res := c.wasm.GetRgbaUint()
 	return [4]uint{res[0], res[1], res[2], res[3]}
+}
+
+// SetRGBAUint sets the red, green, blue and alpha of an RGBAByte color.
+// Each is a byte in Graphviz, from 0 to 255: of a larger value the low
+// eight bits are kept.
+func (c *Color) SetRGBAUint(v [4]uint) {
+	if err := c.wasm.SetRgbaUint(v[:]); err != nil {
+		panic(err)
+	}
 }
 
 func (c *Color) RGBAInt() [4]int {
@@ -907,9 +930,26 @@ func (c *Color) RGBAInt() [4]int {
 	return [4]int{res[0], res[1], res[2], res[3]}
 }
 
+// SetRGBAInt sets the red, green, blue and alpha of an RGBAWord color, each
+// from 0 to 65535. Each is a 32-bit integer in Graphviz: of a larger value
+// the low 32 bits are kept.
+func (c *Color) SetRGBAInt(v [4]int) {
+	if err := c.wasm.SetRgbaInt(v[:]); err != nil {
+		panic(err)
+	}
+}
+
 func (c *Color) HSVA() [4]float64 {
 	res := c.wasm.GetHsva()
 	return [4]float64{res[0], res[1], res[2], res[3]}
+}
+
+// SetHSVA sets the hue, saturation, value and alpha of an HSVADouble color,
+// each from 0 to 1.
+func (c *Color) SetHSVA(v [4]float64) {
+	if err := c.wasm.SetHsva(v[:]); err != nil {
+		panic(err)
+	}
 }
 
 func (c *Color) String() string {

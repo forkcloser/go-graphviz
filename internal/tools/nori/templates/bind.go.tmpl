@@ -993,109 +993,81 @@ func (m *WasmModule) toDoubleWasmValue(_ context.Context, v float64) (uint64, er
 	return api.EncodeF64(v), nil
 }
 
-func (m *WasmModule) toIntArrayWasmValue(ctx context.Context, v []int) (uint64, error) {
-	ret, err := m.malloc(ctx, uint64(8*len(v)))
+// scalarSlice builds the GoSlice the bridge reads an array of scalars from,
+// as it reads an array of objects: a header, then a slot of two words for
+// each element that holds the element's address. The elements, a double
+// word each, follow the slots in the one block, which freeSlice frees with
+// the header.
+func scalarSlice[T any](
+	ctx context.Context,
+	m *WasmModule,
+	v []T,
+	write func(ptr uint64, value T) error,
+) (ret uint64, err error) {
+	header, err := m.malloc(ctx, 4+4) // GoSlice
 	if err != nil {
 		return 0, err
 	}
-	ptr := ret
-	for _, vv := range v {
-		if err := m.writeU64(ctx, ptr, uint64(vv)); err != nil {
+	defer func() {
+		if err != nil {
+			m.freeSlice(ctx, header)
+		}
+	}()
+	if err = m.writeU32(ctx, header, uint32(len(v))); err != nil {
+		return 0, err
+	}
+	if err = m.writeU32(ctx, header+4, 0); err != nil {
+		return 0, err
+	}
+	if len(v) == 0 {
+		return header, nil
+	}
+	data, err := m.malloc(ctx, uint64(16*len(v)))
+	if err != nil {
+		return 0, err
+	}
+	if err = m.writeU32(ctx, header+4, uint32(data)); err != nil {
+		m.free(ctx, data)
+		return 0, err
+	}
+	elems := data + uint64(8*len(v))
+	for i, value := range v {
+		if err = m.writeU32(ctx, data+uint64(8*i), uint32(elems+uint64(8*i))); err != nil {
 			return 0, err
 		}
-		ptr += 8
+		if err = write(elems+uint64(8*i), value); err != nil {
+			return 0, err
+		}
 	}
-	return ret, nil
+	return header, nil
+}
+
+func (m *WasmModule) toIntArrayWasmValue(ctx context.Context, v []int) (uint64, error) {
+	return scalarSlice(ctx, m, v, func(ptr uint64, value int) error { return m.writeU64(ctx, ptr, uint64(value)) })
 }
 
 func (m *WasmModule) toInt32ArrayWasmValue(ctx context.Context, v []int32) (uint64, error) {
-	ret, err := m.malloc(ctx, uint64(8*len(v)))
-	if err != nil {
-		return 0, err
-	}
-	ptr := ret
-	for _, vv := range v {
-		if err := m.writeU64(ctx, ptr, uint64(vv)); err != nil {
-			return 0, err
-		}
-		ptr += 8
-	}
-	return ret, nil
+	return scalarSlice(ctx, m, v, func(ptr uint64, value int32) error { return m.writeU64(ctx, ptr, uint64(value)) })
 }
 
 func (m *WasmModule) toInt64ArrayWasmValue(ctx context.Context, v []int64) (uint64, error) {
-	ret, err := m.malloc(ctx, uint64(8*len(v)))
-	if err != nil {
-		return 0, err
-	}
-	ptr := ret
-	for _, vv := range v {
-		if err := m.writeU64(ctx, ptr, uint64(vv)); err != nil {
-			return 0, err
-		}
-		ptr += 8
-	}
-	return ret, nil
+	return scalarSlice(ctx, m, v, func(ptr uint64, value int64) error { return m.writeU64(ctx, ptr, uint64(value)) })
 }
 
 func (m *WasmModule) toUintArrayWasmValue(ctx context.Context, v []uint) (uint64, error) {
-	ret, err := m.malloc(ctx, uint64(8*len(v)))
-	if err != nil {
-		return 0, err
-	}
-	ptr := ret
-	for _, vv := range v {
-		if err := m.writeU64(ctx, ptr, uint64(vv)); err != nil {
-			return 0, err
-		}
-		ptr += 8
-	}
-	return ret, nil
+	return scalarSlice(ctx, m, v, func(ptr uint64, value uint) error { return m.writeU64(ctx, ptr, uint64(value)) })
 }
 
 func (m *WasmModule) toUint32ArrayWasmValue(ctx context.Context, v []uint32) (uint64, error) {
-	ret, err := m.malloc(ctx, uint64(8*len(v)))
-	if err != nil {
-		return 0, err
-	}
-	ptr := ret
-	for _, vv := range v {
-		if err := m.writeU64(ctx, ptr, uint64(vv)); err != nil {
-			return 0, err
-		}
-		ptr += 8
-	}
-	return ret, nil
+	return scalarSlice(ctx, m, v, func(ptr uint64, value uint32) error { return m.writeU64(ctx, ptr, uint64(value)) })
 }
 
 func (m *WasmModule) toUint64ArrayWasmValue(ctx context.Context, v []uint64) (uint64, error) {
-	ret, err := m.malloc(ctx, uint64(8*len(v)))
-	if err != nil {
-		return 0, err
-	}
-	ptr := ret
-	for _, vv := range v {
-		if err := m.writeU64(ctx, ptr, vv); err != nil {
-			return 0, err
-		}
-		ptr += 8
-	}
-	return ret, nil
+	return scalarSlice(ctx, m, v, func(ptr uint64, value uint64) error { return m.writeU64(ctx, ptr, value) })
 }
 
 func (m *WasmModule) toDoubleArrayWasmValue(ctx context.Context, v []float64) (uint64, error) {
-	ret, err := m.malloc(ctx, uint64(8*len(v)))
-	if err != nil {
-		return 0, err
-	}
-	ptr := ret
-	for _, vv := range v {
-		if err := m.writeF64(ctx, ptr, vv); err != nil {
-			return 0, err
-		}
-		ptr += 8
-	}
-	return ret, nil
+	return scalarSlice(ctx, m, v, func(ptr uint64, value float64) error { return m.writeF64(ctx, ptr, value) })
 }
 
 func (m *WasmModule) toFloatStringWasmValue(ctx context.Context, v float32) (uint64, error) {
@@ -1104,44 +1076,6 @@ func (m *WasmModule) toFloatStringWasmValue(ctx context.Context, v float32) (uin
 
 func (m *WasmModule) toDoubleStringWasmValue(ctx context.Context, v float64) (uint64, error) {
 	return m.toStringWasmValue(ctx, fmt.Sprint(v))
-}
-
-func (m *WasmModule) toFloatStringArrayWasmValue(ctx context.Context, v []float32) (uint64, error) {
-	ret, err := m.malloc(ctx, uint64(8*len(v)))
-	if err != nil {
-		return 0, err
-	}
-	ptr := ret
-	for _, vv := range v {
-		f, err := m.toFloatStringWasmValue(ctx, vv)
-		if err != nil {
-			return 0, err
-		}
-		if err := m.writeU64(ctx, ptr, f); err != nil {
-			return 0, err
-		}
-		ptr += 8
-	}
-	return ret, nil
-}
-
-func (m *WasmModule) toDoubleStringArrayWasmValue(ctx context.Context, v []float64) (uint64, error) {
-	ret, err := m.malloc(ctx, uint64(8*len(v)))
-	if err != nil {
-		return 0, err
-	}
-	ptr := ret
-	for _, vv := range v {
-		f, err := m.toDoubleStringWasmValue(ctx, vv)
-		if err != nil {
-			return 0, err
-		}
-		if err := m.writeU64(ctx, ptr, f); err != nil {
-			return 0, err
-		}
-		ptr += 8
-	}
-	return ret, nil
 }
 
 func (m *WasmModule) toStringWasmValue(ctx context.Context, s string) (uint64, error) {
@@ -1153,10 +1087,6 @@ func (m *WasmModule) toStringWasmValue(ctx context.Context, s string) (uint64, e
 		return 0, err
 	}
 	return ret, nil
-}
-
-func (m *WasmModule) toStringArrayWasmValue(ctx context.Context, v []string) (uint64, error) {
-	return 0, nil
 }
 
 func (m *WasmModule) toObjectArrayWasmValue(ctx context.Context, v any) (uint64, error) {
@@ -1254,6 +1184,7 @@ func (v *{{ $msgName }}) Set{{ .GoName }}(ctx context.Context, arg {{ .Value.GoI
 	return mod.setFieldFunction(ctx, "{{ .WasmName }}", v.getPtr())
 }
 {{- else }}
+{{- if .HasSetter }}
 func (v *{{ $msgName }}) Set{{ .GoName }}(_arg {{ .Value.GoType }}) error {
 	ctx := v.callContext(context.Background())
 	arg, err := {{ .Value.WasmTypeConverter }}(ctx, _arg)
@@ -1267,6 +1198,7 @@ func (v *{{ $msgName }}) Set{{ .GoName }}(_arg {{ .Value.GoType }}) error {
 	{{- end }}
 	return mod.setField(ctx, "{{ .WasmName }}", v.getPtr(), arg)
 }
+{{- end }}
 {{- if .HasGetter }}
 
 func (v *{{ $msgName }}) Get{{ .GoName }}() {{ .Value.GoType }} {

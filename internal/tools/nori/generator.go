@@ -178,6 +178,13 @@ func (t *Type) IsStringKind() bool {
 	return false
 }
 
+// IsStringArray reports an array of C strings. Go does not set one: the
+// strings would be allocations of its own, which nothing frees, in a field
+// whose memory is the library's. The generator emits no setter for it.
+func (t *Type) IsStringArray() bool {
+	return t.IsRepeated && t.IsStringKind()
+}
+
 func (t *Type) IsFloatKind() bool {
 	return t.Kind == nori.TypeKind_FLOAT || t.Kind == nori.TypeKind_DOUBLE
 }
