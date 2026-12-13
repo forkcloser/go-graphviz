@@ -399,8 +399,8 @@ func (c *Context) RenderFilename(ctx context.Context, graph *cgraph.Graph, forma
 // callback of it, FreeLayout frees nothing and returns ErrInProgress. No
 // graph has no layout: FreeLayout returns nil for it.
 func (*Context) FreeLayout(ctx context.Context, graph *cgraph.Graph) error {
-	// No graph has no layout.
-	if toGraphWasm(graph) == nil {
+	// No graph has no layout, and a closed one took its layout with it.
+	if wasm.Absent(toGraphWasm(graph)) {
 		return nil
 	}
 
@@ -702,11 +702,12 @@ func rootOf(graph *cgraph.Graph) uint64 {
 }
 
 // given is cgraph.ErrNotAnObject for no graph: a nil one, or a handle with
-// no object behind it, which a program makes with new. Every call here that
-// takes a graph asks it first: the module is handed the graph's address,
-// and read the address 0 for a graph.
+// no object behind it, one a program made with new or one whose graph was
+// closed. Every call here that takes a graph asks it first: the module is
+// handed the graph's address, and read the address 0, or a freed one, for
+// a graph.
 func given(graph *cgraph.Graph) error {
-	if toGraphWasm(graph) == nil {
+	if wasm.Absent(toGraphWasm(graph)) {
 		return fmt.Errorf("%w: no graph", cgraph.ErrNotAnObject)
 	}
 

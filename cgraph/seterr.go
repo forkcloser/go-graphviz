@@ -23,7 +23,7 @@ var setterErrors = struct {
 // WebAssembly module, so what fails them is the module: memory it cannot
 // allocate, or a module that did not load.
 func (g *Graph) Err() error {
-	if wasm.WasmPtr(g.wasm) == 0 {
+	if wasm.Absent(g.wasm) {
 		return ErrNotAnObject
 	}
 
@@ -90,7 +90,7 @@ func (e *Edge) record(err error) {
 
 	// An edge that is no object has no graph to keep the error for: the
 	// setter panics, as a graph's and a node's do asking for their root.
-	if wasm.WasmPtr(e.wasm) == 0 {
+	if wasm.Absent(e.wasm) {
 		panic(ErrNotAnObject)
 	}
 

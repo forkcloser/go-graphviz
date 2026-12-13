@@ -108,9 +108,21 @@ func (g *Graph) SafeSetHTML(name, value, def string) error {
 // the module: free them first. A root is not closed from inside a layout or
 // a render of one of its graphs, by a callback of it: the error is
 // ErrInProgress.
+//
+// The handle Close was called on has no object from then on: every method
+// of it is ErrNotAnObject, a second Close included. So is every method of
+// what was read through a closed root: its subgraphs, nodes, edges and
+// attributes.
+//
+// A closed subgraph takes with it the subgraphs inside it and the
+// attributes declared through it, and no handle to those is reached, nor
+// another handle to the subgraph itself, read before from its parent: they
+// hold a freed address, their methods trap the module or read what is
+// there now, and they are not used again. Nor is a goroutine stopped that
+// was using the graph while another closed it.
 func (g *Graph) Close() error {
 	self := g.wasm
-	if wasm.WasmPtr(self) == 0 {
+	if wasm.Absent(self) {
 		return ErrNotAnObject
 	}
 
@@ -140,8 +152,23 @@ func (g *Graph) Close() error {
 			wasm.RootClosed(wasm.WasmPtr(self))
 		}
 
+		closed(self, isRoot, res, err)
+
 		return res, err
 	})
+}
+
+// closed is called with what Graphviz answered to the close of graph. A
+// root that was closed takes with it every handle read through it; a
+// subgraph, this handle of it.
+func closed(graph *wasm.Graph, isRoot bool, res int, err error) {
+	switch {
+	case err != nil || res != 0:
+	case isRoot:
+		graph.EndLife()
+	default:
+		graph.Forget()
+	}
 }
 
 func (g *Graph) IsSimple() (bool, error) {
@@ -415,8 +442,12 @@ func (g *Graph) Name() (string, error) {
 // Delete takes obj out of the graph: a node with its edges, an edge, or a
 // subgraph of the graph, which is closed. From a root, a node or an edge
 // goes from every subgraph too and is freed; from a subgraph it leaves that
-// subgraph and those inside it, and stays in the root. What is freed is not
-// used again: the handle is dead.
+// subgraph and those inside it, and stays in the root. The handle of what
+// is freed has no object from then on: its methods are ErrNotAnObject.
+// That is the handle given here. Another handle to the same object, those
+// of the edges a node took with it, and those of what a subgraph took with
+// it (the subgraphs inside it, the attributes declared through it) are not
+// reached: they hold a freed address, and are not used again.
 //
 // obj is a *Graph, a *Node or a *Edge: anything else is ErrNotAnObject. An
 // object the graph does not have (Contains) is ErrNotInGraph, one of another
@@ -520,10 +551,44 @@ func deleteObject(graph *wasm.Graph, object any) (bool, error) {
 
 		had = true
 
-		return graph.Delete(ctx, object)
+		freed, err := frees(ctx, graph, object)
+		if err != nil {
+			return 0, err
+		}
+
+		res, err := graph.Delete(ctx, object)
+		if freed && err == nil && res == 0 {
+			forget(object)
+		}
+
+		return res, err
 	})
 
 	return had && err == nil, err
+}
+
+// frees says whether deleting object from graph frees it. A node or an edge
+// deleted from a subgraph stays in the root; from the root it is freed, and
+// a subgraph is closed wherever it is deleted from.
+func frees(ctx context.Context, graph *wasm.Graph, object any) (bool, error) {
+	if _, isGraph := object.(*wasm.Graph); isGraph {
+		return true, nil
+	}
+
+	return wasm.IsRoot(ctx, graph)
+}
+
+// forget leaves the handle of a freed object with no object: its methods
+// are ErrNotAnObject from then on.
+func forget(object any) {
+	switch handle := object.(type) {
+	case *wasm.Graph:
+		handle.Forget()
+	case *wasm.Node:
+		handle.Forget()
+	case *wasm.Edge:
+		handle.Forget()
+	}
 }
 
 func (g *Graph) Attr(kind int, name, value string) (*Symbol, error) {
@@ -1065,6 +1130,8 @@ func readGraph(read func(context.Context) (*wasm.Graph, error)) (*Graph, error) 
 		return nil, reported
 	}
 
+	graph.BeginLife()
+
 	return toGraph(graph), nil
 }
 
@@ -1115,6 +1182,8 @@ func Open(name string, desc *Desc) (*Graph, error) {
 	if failure != nil {
 		return nil, failure
 	}
+
+	graph.BeginLife()
 
 	return toGraph(graph), nil
 }
@@ -1200,9 +1269,10 @@ var ErrGraphviz = errors.New("graphviz")
 // as any value, for a value that is none of them: a nil one, and a handle
 // with no object behind it, included. The gvc package returns it for such a
 // graph given to its Layout or to a render. It is also what every method of
-// a handle with no object behind it returns, one a program made with new:
-// the module is not asked. A method with no error to return (a getter, a
-// setter that chains) panics with it, as a method of a nil handle panics.
+// a handle with no object behind it returns, one a program made with new, or
+// one whose object is gone, closed or deleted: the module is not asked. A
+// method with no error to return (a getter, a setter that chains) panics
+// with it, as a method of a nil handle panics.
 var ErrNotAnObject = wasm.ErrNoObject
 
 // ErrNotInGraph is returned by Delete for an object the graph does not have.
