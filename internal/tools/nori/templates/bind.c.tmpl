@@ -35,13 +35,6 @@ static GoString *newString(char *src) {
   return newStringWithLength(src, strlen(src));
 }
 
-static GoString *newFloatString(double src) {
-  char *s = (char *)malloc(32);
-  memset(s, 0, 32);
-  snprintf(s, 32, "%lf", src);
-  return newStringWithLength(s, strlen(s));
-}
-
 static void to_string_ptr(void *arg) {
   char **strptr = (char **)arg;
   *(void **)arg = newString(*strptr);
@@ -215,7 +208,7 @@ void wasm_bridge_{{ .Name }}({{- range .Args -}}{{- .Value.WasmType }} _arg{{- .
   {{- else if and .IsPtrValue .IsStringKind }}
   to_string_ptr({{ .Src }});
   {{- else if .IsFloat }}
-  GoString *{{ .Dst }} = newFloatString({{ .Src }});
+  double {{ .Dst }} = {{ .Src }};
   {{- else if .IsStruct }}
   void *{{ .Dst }} = malloc(sizeof({{ .Src }}));
   memcpy({{ .Dst }}, &{{ .Src }}, sizeof({{ .Src }}));
@@ -245,7 +238,12 @@ void wasm_bridge_{{ .Name }}({{- range .Args -}}{{- .Value.WasmType }} _arg{{- .
   {{ .Dst }}->data = {{ .Dst }}_data;
   for (int i = 0; i < {{ .Dst }}_length; i++) {
     {{- template "toGoValue" .Elem }}
+    {{- if .Elem.IsFloat }}
+    // The double itself, in the double word of its slot.
+    memcpy({{ .Dst }}_data, &v, sizeof(double));
+    {{- else }}
     *{{ .Dst }}_data = (void *){{ .IntPtr }}v;
+    {{- end }}
     {{ .Dst }}_data += 2; // move data header address by 2 word (8 bytes).
   }
 

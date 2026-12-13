@@ -187,13 +187,15 @@ func (v *CValue) GoType() string {
 	case nori.TypeKind_FUNCPTR:
 		return "void *"
 	case nori.TypeKind_DOUBLE:
-		return "GoString *" + ptr
+		return "double" + ptr
 	case nori.TypeKind_INT32:
 		return "long int" + ptr
 	case nori.TypeKind_UINT32:
 		return "unsigned long int" + ptr
 	case nori.TypeKind_FLOAT:
-		return "GoString *" + ptr
+		// A float is handed to Go as a double: a result's place is a double
+		// word, which a double fills.
+		return "double" + ptr
 	}
 	return ""
 }
