@@ -197,6 +197,10 @@ func TestDroppedPluginReleasesCallbacks(t *testing.T) {
 // bindings allocated to describe it to Graphviz, each of the four kinds:
 // built for each render, they left some 700 bytes a round for good.
 func TestDroppedPluginsLeaveNoMemory(t *testing.T) {
+	if !alone(t) {
+		return
+	}
+
 	ctx := t.Context()
 
 	graph, err := graphviz.ParseBytes([]byte("digraph { a -> b }"))
@@ -270,18 +274,12 @@ func TestDroppedPluginsLeaveNoMemory(t *testing.T) {
 	}
 
 	// The first batches take the memory a hundred live plugins need; the
-	// batches after them have it to use again.
-	for range 3 {
+	// batches after them have it to use again. memoryGrowth runs the third.
+	for range 2 {
 		batch()
 	}
 
-	before := wasm.MemorySize()
-
-	for range 20 {
-		batch()
-	}
-
-	if growth := wasm.MemorySize() - before; growth != 0 {
+	if growth := memoryGrowth(20, batch); growth != 0 {
 		t.Errorf("memory grew %d KiB over 2000 plugins of each kind built and dropped", growth/1024)
 	}
 }

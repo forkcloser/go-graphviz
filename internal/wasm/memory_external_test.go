@@ -1,16 +1,43 @@
 package wasm_test
 
 import (
+	"context"
+	"os"
+	"os/exec"
 	"testing"
+	"time"
 
 	"github.com/forkcloser/go-graphviz/internal/wasm"
 )
+
+// churnAlone marks the process TestChurnDoesNotGrowMemory measures in.
+const churnAlone = "GO_GRAPHVIZ_CHURN_ALONE"
 
 // The module's memory does not grow under churn: every string or slot the
 // Go side allocates for a call, and every header the bridge allocates for
 // a result, is freed once read. Memory grows in pages, so a leak of a few
 // bytes a call shows after the first thousands.
+//
+// It is measured in a process of its own. The module is one for the process
+// and its memory never shrinks, so after other tests it may have room to
+// spare, which takes what a call leaks, and the test passes over the leak.
 func TestChurnDoesNotGrowMemory(t *testing.T) {
+	if os.Getenv(churnAlone) == "" {
+		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+		defer cancel()
+
+		cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestChurnDoesNotGrowMemory$", "-test.v")
+
+		cmd.Env = append(os.Environ(), churnAlone+"=1")
+		cmd.WaitDelay = time.Second
+
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("in a process of its own: %v\n%s", err, out)
+		}
+
+		return
+	}
+
 	ctx := t.Context()
 
 	size := wasm.MemorySize
