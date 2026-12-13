@@ -148,6 +148,9 @@ func Exclusive(ctx context.Context, calls func() error) error {
 // would return cgraph.ErrLaidOut. Graphviz's layout points at what it laid
 // out and knows no other.
 //
+// A graph is not laid out while a graph it overlaps has a layout, on
+// whatever context: the error is ErrOverlap, and nothing is laid out.
+//
 // The graph a Layout lays out is the one the process can render, until the
 // next Layout of any graph on any context: see ErrNotLaidOutLast, and
 // Exclusive, which keeps the layouts of other goroutines out.
@@ -155,6 +158,8 @@ func Exclusive(ctx context.Context, calls func() error) error {
 // ctx is honoured until the layout starts: when it is done before the
 // module is free for this call, Layout returns its error and lays nothing
 // out. A layout that is running is not interrupted, whatever ctx does.
+//
+//nolint:gocognit // one turn in the module, read from top to bottom: split, its steps are in two places
 func (c *Context) Layout(ctx context.Context, graph *cgraph.Graph, engine string) error {
 	if err := graph.Err(); err != nil {
 		return fmt.Errorf("setting an attribute of the graph: %w", err)
@@ -166,6 +171,12 @@ func (c *Context) Layout(ctx context.Context, graph *cgraph.Graph, engine string
 		// Read in the turn that uses it: see Close.
 		if c.gvc == nil {
 			return ErrClosed
+		}
+
+		// Before the graph's own layout is freed: refused, the graph is as
+		// it was.
+		if err := overlap(ctx, graph); err != nil {
+			return err
 		}
 
 		// A layout the graph already has is freed first. Graphviz lays out
@@ -314,7 +325,9 @@ func (c *Context) RenderFilename(ctx context.Context, graph *cgraph.Graph, forma
 }
 
 // FreeLayout frees the layout a Layout left on the graph, whatever ctx
-// says, and on a closed context too: the layout is the graph's.
+// says, and on a closed context too: the layout is the graph's. A graph
+// that has no layout of its own is left as it is: freed all the same, a
+// cluster lost what the layout of the graph it is inside had put on it.
 func (c *Context) FreeLayout(ctx context.Context, graph *cgraph.Graph) error {
 	// The call and the reading of what Graphviz reported are one turn in
 	// the module: read after it, the report of a layout another goroutine
@@ -322,6 +335,13 @@ func (c *Context) FreeLayout(ctx context.Context, graph *cgraph.Graph) error {
 	// whatever ctx says, as every free does: a layout kept because its
 	// context was done would stay in the module for good.
 	return wasm.Exclusive(context.WithoutCancel(ctx), func(ctx context.Context) error {
+		// Graphviz frees what it finds on the graph, and a graph inside
+		// one that has a layout carries part of that layout: a cluster's
+		// label and box are its root's.
+		if !wasm.HasLayout(wasm.WasmPtr(toGraphWasm(graph))) {
+			return nil
+		}
+
 		mark := wasm.ErrorMark()
 
 		res, err := c.gvc.FreeLayout(ctx, toGraphWasm(graph))
@@ -532,6 +552,29 @@ var ErrReported = errors.New("reported, and the call went on to its end")
 // is no graph to render. Inside Exclusive, no other goroutine's layout
 // takes a graph's place.
 var ErrNotLaidOutLast = errors.New("the graph is not the one laid out last")
+
+// ErrOverlap is returned by a Layout of a graph that overlaps one that has a
+// layout. Two graphs overlap when one is inside the other, as every
+// subgraph is inside its root, or when they have a node in common.
+// Graphviz writes a graph's layout on its nodes and on the subgraphs it
+// draws, and each has one: a second layout over them redrew the first
+// graph, and freeing the two trapped the module.
+//
+// The other graph's layout is freed first, with FreeLayout. Graphs of one
+// root that have no node in common, and none inside the other, are laid out
+// side by side.
+var ErrOverlap = errors.New("the graph overlaps one that has a layout")
+
+// overlap is ErrOverlap when graph overlaps another that has a layout. ctx
+// is that of the caller's turn in the module.
+func overlap(ctx context.Context, graph *cgraph.Graph) error {
+	overlaps, err := wasm.LayoutOverlaps(ctx, toGraphWasm(graph))
+	if err == nil && overlaps {
+		return ErrOverlap
+	}
+
+	return err
+}
 
 // laidOutLast is the root, by its address in the module, of the graph laid
 // out last, or 0 after a layout that failed. It is read and written in a
