@@ -398,7 +398,7 @@ func (c *Context) RenderFilename(ctx context.Context, graph *cgraph.Graph, forma
 // From inside a layout or a render of a graph of the same root, by a
 // callback of it, FreeLayout frees nothing and returns ErrInProgress. No
 // graph has no layout: FreeLayout returns nil for it.
-func (c *Context) FreeLayout(ctx context.Context, graph *cgraph.Graph) error {
+func (*Context) FreeLayout(ctx context.Context, graph *cgraph.Graph) error {
 	// No graph has no layout.
 	if toGraphWasm(graph) == nil {
 		return nil
@@ -423,7 +423,7 @@ func (c *Context) FreeLayout(ctx context.Context, graph *cgraph.Graph) error {
 
 		mark := wasm.ErrorMark()
 
-		res, err := c.gvc.FreeLayout(ctx, toGraphWasm(graph))
+		res, err := wasm.FreeLayout(ctx, toGraphWasm(graph))
 		if err != nil {
 			return err
 		}

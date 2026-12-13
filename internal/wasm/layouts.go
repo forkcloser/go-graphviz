@@ -222,3 +222,19 @@ func overlaps(ctx context.Context, one, other *Graph) (bool, error) {
 
 	return false, err
 }
+
+// FreeLayout frees graph's layout and returns what Graphviz answered.
+// gvFreeLayout takes a context and does not read it, and a layout is freed
+// after its context is closed too: the bridge is called with none.
+func FreeLayout(ctx context.Context, graph *Graph) (int, error) {
+	if graph.getPtr() == 0 {
+		return 0, ErrNoObject
+	}
+
+	res, err := mod.callWithRet(ctx, "Context_freeLayout", 0, graph.getPtr())
+	if err != nil {
+		return 0, err
+	}
+
+	return mod.toInt(res), nil
+}
