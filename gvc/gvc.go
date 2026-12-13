@@ -160,6 +160,9 @@ func Exclusive(ctx context.Context, calls func() error) error {
 // A layout the graph already has is freed first: laying a graph out again
 // needs no FreeLayout between the two.
 //
+// No graph, a nil one or a handle with no object behind it, is
+// cgraph.ErrNotAnObject, from Layout and from the renders.
+//
 // Until its layout is freed, the graph is not added to nor taken from, nor
 // are the other graphs of its root, which share its nodes: the calls that
 // would return cgraph.ErrLaidOut. Graphviz's layout points at what it laid
@@ -181,6 +184,10 @@ func Exclusive(ctx context.Context, calls func() error) error {
 //
 //nolint:gocognit // one turn in the module, read from top to bottom: split, its steps are in two places
 func (c *Context) Layout(ctx context.Context, graph *cgraph.Graph, engine string) error {
+	if err := given(graph); err != nil {
+		return err
+	}
+
 	if err := graph.Err(); err != nil {
 		return fmt.Errorf("setting an attribute of the graph: %w", err)
 	}
@@ -259,11 +266,15 @@ func (c *Context) Layout(ctx context.Context, graph *cgraph.Graph, engine string
 // that was laid out, or a subgraph of a root that was, has no layout of its
 // own, and the error is ErrNotLaidOutLast. So has a graph whose layout's
 // context is closed, which freed it. A layout is rendered by the context
-// that made it or by another.
+// that made it or by another. No graph is cgraph.ErrNotAnObject.
 //
 // ctx is honoured until the render starts, as Layout's is; a render that is
 // running is not interrupted.
 func (c *Context) RenderData(ctx context.Context, graph *cgraph.Graph, format string, w io.Writer) error {
+	if err := given(graph); err != nil {
+		return err
+	}
+
 	var (
 		rendered string
 		reported error
@@ -321,15 +332,14 @@ func renderable(graph *cgraph.Graph) error {
 		return ErrInProgress
 	}
 
-	// No graph is no graph laid out, which Graphviz says itself.
-	if graph != nil && rootOf(graph) != laidOutLast {
+	if rootOf(graph) != laidOutLast {
 		return ErrNotLaidOutLast
 	}
 
 	// A layout puts its drawing on the graph's root too, which Graphviz
 	// then takes for laid out: drawn, the root of a subgraph laid out
 	// trapped the module.
-	if graph != nil && !wasm.HasLayout(wasm.WasmPtr(toGraphWasm(graph))) {
+	if !wasm.HasLayout(wasm.WasmPtr(toGraphWasm(graph))) {
 		return ErrNotLaidOutLast
 	}
 
@@ -386,8 +396,14 @@ func (c *Context) RenderFilename(ctx context.Context, graph *cgraph.Graph, forma
 // a cluster lost what the layout of the graph it is inside had put on it.
 //
 // From inside a layout or a render of a graph of the same root, by a
-// callback of it, FreeLayout frees nothing and returns ErrInProgress.
+// callback of it, FreeLayout frees nothing and returns ErrInProgress. No
+// graph has no layout: FreeLayout returns nil for it.
 func (c *Context) FreeLayout(ctx context.Context, graph *cgraph.Graph) error {
+	// No graph has no layout.
+	if toGraphWasm(graph) == nil {
+		return nil
+	}
+
 	// The call and the reading of what Graphviz reported are one turn in
 	// the module: read after it, the report of a layout another goroutine
 	// is in the middle of would be taken for this call's. A free runs
@@ -680,14 +696,21 @@ func overlap(ctx context.Context, graph *cgraph.Graph) error {
 //nolint:gochecknoglobals // the module is one for the process, and so is the graph it laid out last
 var laidOutLast uint64
 
-// rootOf is the address in the module of graph's root, 0 for no graph: one
-// that Graphviz refuses, as not laid out.
+// rootOf is the address in the module of graph's root.
 func rootOf(graph *cgraph.Graph) uint64 {
-	if graph == nil {
-		return 0
+	return wasm.WasmPtr(toGraphWasm(graph).GetRoot())
+}
+
+// given is cgraph.ErrNotAnObject for no graph: a nil one, or a handle with
+// no object behind it, which a program makes with new. Every call here that
+// takes a graph asks it first: the module is handed the graph's address,
+// and read the address 0 for a graph.
+func given(graph *cgraph.Graph) error {
+	if toGraphWasm(graph) == nil {
+		return fmt.Errorf("%w: no graph", cgraph.ErrNotAnObject)
 	}
 
-	return wasm.WasmPtr(toGraphWasm(graph).GetRoot())
+	return nil
 }
 
 // ErrNoContext is returned when Graphviz cannot allocate a rendering context.
