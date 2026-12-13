@@ -1,6 +1,10 @@
 // Package cgraph mirrors libcgraph, Graphviz's graph library: graphs, nodes,
 // edges, subgraphs, their attributes and the DOT reader and writer, as typed
 // handles over the WebAssembly module's memory.
+//
+// A graph that has a layout (gvc.Context.Layout) keeps its nodes, edges and
+// subgraphs until the layout is freed, and so do the other graphs of its
+// root: a call that would add to one or take from one returns ErrLaidOut.
 package cgraph
 
 import (
@@ -88,12 +92,38 @@ func (g *Graph) SafeSetHTML(name, value, def string) error {
 	})
 }
 
+// Close frees the graph: a root with everything in it, a subgraph out of
+// its parent. A subgraph is not closed while a graph of its root has a
+// layout: the error is ErrLaidOut. A root is, and its layouts are left in
+// the module: free them first.
 func (g *Graph) Close() error {
-	if root := g.wasm.GetRoot(); wasm.WasmPtr(root) == wasm.WasmPtr(g.wasm) {
+	self := g.wasm
+	root := self.GetRoot()
+	isRoot := wasm.WasmPtr(root) == wasm.WasmPtr(self)
+
+	if isRoot {
 		forgetSetterErrors(root)
 	}
 
-	return checked(g.wasm.Close)
+	return checked(func(ctx context.Context) (int, error) {
+		if !isRoot {
+			laidOut, err := wasm.LaidOut(ctx, self)
+			if err != nil {
+				return 0, err
+			}
+
+			if laidOut {
+				return 0, ErrLaidOut
+			}
+		}
+
+		res, err := self.Close(ctx)
+		if isRoot {
+			wasm.RootClosed(wasm.WasmPtr(self))
+		}
+
+		return res, err
+	})
 }
 
 func (g *Graph) IsSimple() (bool, error) {
@@ -105,8 +135,15 @@ func (g *Graph) IsSimple() (bool, error) {
 	return res == 1, nil
 }
 
+// CreateNodeByName returns the node of that name, made when the graph has
+// none. While a graph of its root has a layout no node is made: the error is
+// ErrLaidOut.
 func (g *Graph) CreateNodeByName(name string) (*Node, error) {
-	res, err := g.wasm.Node(context.Background(), name, 1)
+	self := g.wasm
+
+	res, err := findOrCreate(self, func(ctx context.Context, create int) (*wasm.Node, error) {
+		return self.Node(ctx, name, create)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -123,8 +160,13 @@ func (g *Graph) NodeByName(name string) (*Node, error) {
 	return toNode(res), nil
 }
 
+// CreateNodeByID is CreateNodeByName for a node known by its ID.
 func (g *Graph) CreateNodeByID(id ID) (*Node, error) {
-	res, err := g.wasm.IdNode(context.Background(), uint64(id), 1)
+	self := g.wasm
+
+	res, err := findOrCreate(self, func(ctx context.Context, create int) (*wasm.Node, error) {
+		return self.IdNode(ctx, uint64(id), create)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -141,8 +183,15 @@ func (g *Graph) NodeByID(id ID) (*Node, error) {
 	return toNode(res), nil
 }
 
+// CreateSubNode returns n as a node of the subgraph, which takes it in when
+// it does not have it. While a graph of its root has a layout no node is
+// taken in: the error is ErrLaidOut.
 func (g *Graph) CreateSubNode(n *Node) (*Node, error) {
-	res, err := g.wasm.SubNode(context.Background(), n.getWasm(), 1)
+	self, node := g.wasm, n.getWasm()
+
+	res, err := findOrCreate(self, func(ctx context.Context, create int) (*wasm.Node, error) {
+		return self.SubNode(ctx, node, create)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -195,8 +244,15 @@ func (g *Graph) PreviousNode(n *Node) (*Node, error) {
 	return toNode(res), nil
 }
 
+// CreateEdgeByName returns the edge of that name between the two nodes, made
+// when the graph has none. While a graph of its root has a layout no edge is
+// made: the error is ErrLaidOut.
 func (g *Graph) CreateEdgeByName(name string, start, end *Node) (*Edge, error) {
-	res, err := g.wasm.Edge(context.Background(), start.getWasm(), end.getWasm(), name, 1)
+	self, tail, head := g.wasm, start.getWasm(), end.getWasm()
+
+	res, err := findOrCreate(self, func(ctx context.Context, create int) (*wasm.Edge, error) {
+		return self.Edge(ctx, tail, head, name, create)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -213,8 +269,13 @@ func (g *Graph) EdgeByName(name string, start, end *Node) (*Edge, error) {
 	return toEdge(res), nil
 }
 
+// CreateEdgeByID is CreateEdgeByName for an edge known by its ID.
 func (g *Graph) CreateEdgeByID(id ID, start, end *Node) (*Edge, error) {
-	res, err := g.wasm.IdEdge(context.Background(), start.getWasm(), end.getWasm(), uint64(id), 1)
+	self, tail, head := g.wasm, start.getWasm(), end.getWasm()
+
+	res, err := findOrCreate(self, func(ctx context.Context, create int) (*wasm.Edge, error) {
+		return self.IdEdge(ctx, tail, head, uint64(id), create)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -231,8 +292,15 @@ func (g *Graph) EdgeByID(id ID, start, end *Node) (*Edge, error) {
 	return toEdge(res), nil
 }
 
+// CreateSubEdge returns e as an edge of the subgraph, which takes it in when
+// it does not have it. While a graph of its root has a layout no edge is
+// taken in: the error is ErrLaidOut.
 func (g *Graph) CreateSubEdge(e *Edge) (*Edge, error) {
-	res, err := g.wasm.SubEdge(context.Background(), e.getWasm(), 1)
+	self, edge := g.wasm, e.getWasm()
+
+	res, err := findOrCreate(self, func(ctx context.Context, create int) (*wasm.Edge, error) {
+		return self.SubEdge(ctx, edge, create)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -337,6 +405,9 @@ func (g *Graph) Name() (string, error) {
 // root among them, and nothing is deleted. A subgraph is deleted from its
 // parent: from any other graph it is in, Graphviz refuses, and the error is
 // its report.
+//
+// While a graph of its root has a layout nothing is deleted: the error is
+// ErrLaidOut.
 func (g *Graph) Delete(obj any) error {
 	self := g.wasm
 
@@ -415,6 +486,15 @@ func deleteObject(graph *wasm.Graph, object any) (bool, error) {
 	had := false
 
 	err := checked(func(ctx context.Context) (int, error) {
+		laidOut, err := wasm.LaidOut(ctx, graph)
+		if err != nil {
+			return 0, err
+		}
+
+		if laidOut {
+			return 0, ErrLaidOut
+		}
+
 		has, err := graph.Contains(ctx, object)
 		if err != nil || has != 1 {
 			return 0, err
@@ -446,8 +526,15 @@ func (g *Graph) NextAttr(kind int, attr *Symbol) (*Symbol, error) {
 	return toSymbol(res), nil
 }
 
+// CreateSubGraphByName returns the subgraph of that name, made when the
+// graph has none. While a graph of its root has a layout no subgraph is
+// made: the error is ErrLaidOut.
 func (g *Graph) CreateSubGraphByName(name string) (*Graph, error) {
-	res, err := g.wasm.SubGraph(context.Background(), name, 1)
+	self := g.wasm
+
+	res, err := findOrCreate(self, func(ctx context.Context, create int) (*wasm.Graph, error) {
+		return self.SubGraph(ctx, name, create)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -468,22 +555,25 @@ func (g *Graph) SubGraphByName(name string) (*Graph, error) {
 // it does not exist. Graphviz 13 made agidsubg a pure lookup, so creation
 // goes through agsubg under the ID's decimal name; the subgraph's ID is then
 // allocated by the graph's ID discipline, not forced to id.
+//
+// While a graph of its root has a layout no subgraph is made: the error is
+// ErrLaidOut.
 func (g *Graph) CreateSubGraphByID(graphID ID) (*Graph, error) {
-	res, err := g.wasm.IdSubGraph(context.Background(), uint64(graphID))
+	self := g.wasm
+
+	res, err := findOrCreate(self, func(ctx context.Context, create int) (*wasm.Graph, error) {
+		found, err := self.IdSubGraph(ctx, uint64(graphID))
+		if err != nil || found != nil || create == 0 {
+			return found, err
+		}
+
+		return self.SubGraph(ctx, strconv.FormatUint(uint64(graphID), 10), 1)
+	})
 	if err != nil {
 		return nil, err
 	}
 
-	if res != nil {
-		return toGraph(res), nil
-	}
-
-	created, err := g.wasm.SubGraph(context.Background(), strconv.FormatUint(uint64(graphID), 10), 1)
-	if err != nil {
-		return nil, err
-	}
-
-	return toGraph(created), nil
+	return toGraph(res), nil
 }
 
 func (g *Graph) SubGraphByID(id ID) (*Graph, error) {
@@ -1097,6 +1187,45 @@ var ErrNotAnObject = errors.New("not a graph, a node or an edge")
 
 // ErrNotInGraph is returned by Delete for an object the graph does not have.
 var ErrNotInGraph = errors.New("the graph does not have it")
+
+// ErrLaidOut is returned by a call that would add to a graph or take from
+// it while that graph, or another of its root, has a layout. Graphviz's
+// layout points at the nodes and edges it laid out and knows no other: a
+// render or a free after such a change reads what is gone, or what was never
+// laid out, and ends Graphviz for the process. The layout is freed first
+// (gvc.Context.FreeLayout), and made again after the change.
+var ErrLaidOut = errors.New("the graph has a layout")
+
+// findOrCreate returns what find makes when told to create. While a graph of
+// graph's root has a layout it tells find not to, and returns what graph
+// already has, or ErrLaidOut when it has none.
+func findOrCreate[T any](
+	graph *wasm.Graph,
+	find func(ctx context.Context, create int) (*T, error),
+) (*T, error) {
+	var res *T
+
+	err := wasm.Exclusive(context.Background(), func(ctx context.Context) error {
+		laidOut, err := wasm.LaidOut(ctx, graph)
+		if err != nil {
+			return err
+		}
+
+		create := 1
+		if laidOut {
+			create = 0
+		}
+
+		res, err = find(ctx, create)
+		if err == nil && res == nil && create == 0 {
+			return ErrLaidOut
+		}
+
+		return err
+	})
+
+	return res, err
+}
 
 // ErrNoGraph is the error of a DOT text that holds no graph and nothing
 // Graphviz reports as wrong: the end of the text came before a graph did.
