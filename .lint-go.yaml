@@ -91,6 +91,14 @@ golangci:
         - path: ^gvc/
           linters:
             - contextcheck
+        # The parsers take no context either, by design, as a graph's own
+        # methods take none: a parse is not waited for, and runs to its end.
+        # A test that has a context and parses is told to pass it, 36 times
+        # over; a test that calls a graph's method with a context in scope
+        # says so at the call.
+        - path: _test\.go
+          linters: [contextcheck]
+          text: 'Function `Parse(Bytes|File)->'
         # ---------------------------------------------------------------------------
         # ONBOARDING BACKLOG. Not a judgment: these are the findings the baseline
         # raised on code that predates it, exempted so the enrolment lands green

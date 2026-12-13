@@ -1,7 +1,15 @@
-// Package graphviz is the facade of the library: a Graphviz instance built
-// from the embedded WebAssembly module, the graph it lays out and renders, and
-// aliases for every type of the cgraph and gvc packages, so a program
-// imports this one package for the whole API.
+// Package graphviz is the library for a program that reads or builds graphs
+// and renders them: a Graphviz instance built from the embedded WebAssembly
+// module, which lays a graph out, renders it and frees the layout in one
+// call, and the graph itself.
+//
+// The graph is the cgraph package's, all of which is named here, so that a
+// program imports this package alone. Of the gvc package, Graphviz's own
+// sequence (a context, and a layout its caller makes, renders and frees) and
+// the plugins a render is made of, this package names the errors its
+// functions return and what a font loader is written with, and no more: a
+// program that needs the rest imports gvc, and gives NewWithPlugins the
+// plugins it made there.
 //
 // One WebAssembly module serves the whole process, and Graphviz is
 // single-threaded, so calls are serialized: instances and graphs may be used
@@ -17,25 +25,25 @@
 // does and keeps the layouts of other goroutines out. While a layout runs
 // no graph can be rendered.
 //
-// A callback a layout or a render makes (a RenderEngine method, a
-// FontLoader) runs inside that call and may use the API on the same
-// goroutine, but for what would take the graph, its layout or Graphviz
+// A callback a layout or a render makes (a FontLoader, or a method of a
+// plugin's gvc.RenderEngine) runs inside that call and may use the API on
+// the same goroutine, but for what would take the graph, its layout or Graphviz
 // itself from under the call. A layout, a render, the Close of an instance,
 // and the FreeLayout and the Close of the graph being laid out or rendered
-// return gvc.ErrInProgress from a callback and do nothing: they are made
+// return ErrInProgress from a callback and do nothing: they are made
 // once the call has returned. Another goroutine's call waits until the
 // render ends. The context and the handles
-// a callback receives (the Job, its points, spans and colours) identify that
-// call to the lock, so a callback must not hand them to another goroutine
-// while it runs; the points, spans, boxes and colours are copies that are
-// freed when the callback returns, so they are not to be kept past it
-// either.
+// a callback receives (a TextFont; for a render engine its gvc.Job, and the
+// points, spans and colours of it) identify that call to the lock, so a
+// callback must not hand them to another goroutine while it runs; the
+// points, spans, boxes and colours are copies that are freed when the
+// callback returns, so they are not to be kept past it either.
 //
-// Getters that return a value and no error (Job.Width, Symbol.Name,
-// ObjectState.PenColor, …) read the WebAssembly module's memory and panic if
+// Getters that return a value and no error (Symbol.Name, TextFont.Size,
+// gvc's Job.Width, …) read the WebAssembly module's memory and panic if
 // that read fails. A handle this API gives out always points into that
 // memory, so the panic marks a bug in this library, not a misuse; inside a
-// render's callback it comes back from the render as gvc.ErrCallbackPanic.
+// render's callback it comes back from the render as ErrCallbackPanic.
 package graphviz
 
 import (
@@ -117,7 +125,10 @@ func newGraphviz(gctx *gvc.Context) *Graphviz {
 	return g
 }
 
-func NewWithPlugins(ctx context.Context, plugins ...Plugin) (*Graphviz, error) {
+// NewWithPlugins is New with the plugins given, and no other, in place of
+// gvc.DefaultPlugins: the render, device, image-loading and text-layout
+// plugins the gvc package makes.
+func NewWithPlugins(ctx context.Context, plugins ...gvc.Plugin) (*Graphviz, error) {
 	gctx, err := gvc.NewWithPlugins(ctx, plugins...)
 	if err != nil {
 		return nil, err
@@ -128,8 +139,8 @@ func NewWithPlugins(ctx context.Context, plugins ...Plugin) (*Graphviz, error) {
 
 // Close frees the instance. It may be called while another goroutine
 // renders with the instance: that render is whole, or it returns
-// gvc.ErrClosed, as every render after it does. A second Close does nothing.
-// From a callback of a layout or a render it returns gvc.ErrInProgress and
+// ErrClosed, as every render after it does. A second Close does nothing.
+// From a callback of a layout or a render it returns ErrInProgress and
 // the instance stays open.
 func (g *Graphviz) Close() error {
 	return g.ctx.Close()
@@ -146,7 +157,7 @@ func (g *Graphviz) SetLayout(layout Layout) *Graphviz {
 // Render lays graph out with the instance's layout engine, renders it in
 // format and writes the result to w.
 //
-// An error that is gvc.ErrReported comes after the write: the render is
+// An error that is ErrReported comes after the write: the render is
 // whole, and Graphviz reported an error on the way, during the layout (a
 // label it could not read, for one) or during the render. RenderImage
 // returns its image with such an error, and RenderFilename has written its
@@ -306,10 +317,40 @@ func SetFileSystem(fsys fs.FS) {
 	wasm.SetWasmFileSystem(fsys)
 }
 
+// ParseBytes reads the first graph of the DOT text given: see
+// cgraph.ParseBytes. An error that is ErrNoGraph is a text with no graph in
+// it.
+func ParseBytes(text []byte) (*Graph, error) {
+	return cgraph.ParseBytes(text)
+}
+
+// ParseFile is ParseBytes of the file at path.
+func ParseFile(path string) (*Graph, error) {
+	return cgraph.ParseFile(path)
+}
+
 // ParseAll reads every graph of the DOT text given, in turn: see
 // cgraph.ParseAll. ParseBytes reads the first alone.
 func ParseAll(text []byte) iter.Seq2[*Graph, error] {
 	return cgraph.ParseAll(text)
+}
+
+// Canon returns s as the DOT writer would print it, quoted and escaped as
+// needed, or between angle brackets when html is not zero: see cgraph.Canon.
+func Canon(s string, html int) (string, error) {
+	return cgraph.Canon(s, html)
+}
+
+// CanonStr returns s quoted and escaped as the DOT writer would print it:
+// see cgraph.CanonStr.
+func CanonStr(s string) (string, error) {
+	return cgraph.CanonStr(s)
+}
+
+// SetFontLoader names the function that supplies the font a text is set in,
+// for every instance: see FontLoader. nil removes it.
+func SetFontLoader(loader FontLoader) {
+	gvc.SetFontLoader(loader)
 }
 
 // Version is the Graphviz release the embedded WebAssembly module was built

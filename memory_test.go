@@ -126,12 +126,12 @@ func TestNewLeavesNoMemory(t *testing.T) {
 
 	ctx := t.Context()
 
-	render, err := graphviz.NewRenderPlugin(ctx, "count", new(graphviz.DefaultRenderEngine))
+	render, err := gvc.NewRenderPlugin(ctx, "count", new(gvc.DefaultRenderEngine))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	device, err := graphviz.NewDevicePlugin(ctx, "count:count")
+	device, err := gvc.NewDevicePlugin(ctx, "count:count")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,12 +253,12 @@ func TestNodeImageFilesClosed(t *testing.T) {
 
 // countingEngine counts the jobs it begins.
 type countingEngine struct {
-	*graphviz.DefaultRenderEngine
+	*gvc.DefaultRenderEngine
 
 	jobs int
 }
 
-func (e *countingEngine) BeginJob(_ context.Context, _ *graphviz.Job) error {
+func (e *countingEngine) BeginJob(_ context.Context, _ *gvc.Job) error {
 	e.jobs++
 
 	return nil
@@ -279,14 +279,14 @@ func TestCustomPluginsAfterCollection(t *testing.T) {
 	t.Cleanup(func() { closeOrError(t, graph.Close) })
 
 	for round := range 100 {
-		engine := &countingEngine{DefaultRenderEngine: new(graphviz.DefaultRenderEngine)}
+		engine := &countingEngine{DefaultRenderEngine: new(gvc.DefaultRenderEngine)}
 
-		render, err := graphviz.NewRenderPlugin(ctx, "count", engine)
+		render, err := gvc.NewRenderPlugin(ctx, "count", engine)
 		if err != nil {
 			t.Fatal(err)
 		}
 
-		device, err := graphviz.NewDevicePlugin(ctx, "count:count")
+		device, err := gvc.NewDevicePlugin(ctx, "count:count")
 		if err != nil {
 			t.Fatal(err)
 		}

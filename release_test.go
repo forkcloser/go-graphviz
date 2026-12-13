@@ -49,7 +49,7 @@ func TestCloseReleasesCallbacks(t *testing.T) {
 func TestSharedPluginOutlivesFirstClose(t *testing.T) {
 	ctx := t.Context()
 
-	plugins, err := graphviz.DefaultPlugins(ctx)
+	plugins, err := gvc.DefaultPlugins(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,14 +93,14 @@ func TestSharedPluginOutlivesFirstClose(t *testing.T) {
 func TestPluginInstalledAgain(t *testing.T) {
 	ctx := t.Context()
 
-	engine := &countingEngine{DefaultRenderEngine: new(graphviz.DefaultRenderEngine)}
+	engine := &countingEngine{DefaultRenderEngine: new(gvc.DefaultRenderEngine)}
 
-	render, err := graphviz.NewRenderPlugin(ctx, "again", engine)
+	render, err := gvc.NewRenderPlugin(ctx, "again", engine)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	device, err := graphviz.NewDevicePlugin(ctx, "again:again")
+	device, err := gvc.NewDevicePlugin(ctx, "again:again")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,12 +146,12 @@ func TestDroppedPluginReleasesCallbacks(t *testing.T) {
 	before := wasm.RegisteredCallbacks()
 
 	for range 20 {
-		render, err := graphviz.NewRenderPlugin(ctx, "dropped", new(graphviz.DefaultRenderEngine))
+		render, err := gvc.NewRenderPlugin(ctx, "dropped", new(gvc.DefaultRenderEngine))
 		if err != nil {
 			t.Fatal(err)
 		}
 
-		device, err := graphviz.NewDevicePlugin(ctx, "dropped:dropped")
+		device, err := gvc.NewDevicePlugin(ctx, "dropped:dropped")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -219,14 +219,14 @@ func TestDroppedPluginsLeaveNoMemory(t *testing.T) {
 	// no callback, in one of the same sweep, a few collections at most.
 	batch := func() {
 		for range 100 {
-			engine := new(graphviz.DefaultRenderEngine)
+			engine := new(gvc.DefaultRenderEngine)
 
-			render, err := graphviz.NewRenderPlugin(ctx, "dropped", engine)
+			render, err := gvc.NewRenderPlugin(ctx, "dropped", engine)
 			if err != nil {
 				t.Fatal(err)
 			}
 
-			device, err := graphviz.NewDevicePlugin(ctx, "dropped:dropped")
+			device, err := gvc.NewDevicePlugin(ctx, "dropped:dropped")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -235,7 +235,7 @@ func TestDroppedPluginsLeaveNoMemory(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if _, err = graphviz.NewTextLayoutPlugin(ctx); err != nil {
+			if _, err = gvc.NewTextLayoutPlugin(ctx); err != nil {
 				t.Fatal(err)
 			}
 
