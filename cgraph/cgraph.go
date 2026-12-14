@@ -5,6 +5,10 @@
 // A graph that has a layout (gvc.Context.Layout) keeps its nodes, edges and
 // subgraphs until the layout is freed, and so do the other graphs of its
 // root: a call that would add to one or take from one returns ErrLaidOut.
+//
+// A node, an edge, a subgraph or an attribute is used with the graphs of
+// the root it was read through: given to a call on another root's graph,
+// node or edge, it is ErrNotInGraph.
 package cgraph
 
 import (
@@ -557,6 +561,15 @@ func deleteObject(graph *wasm.Graph, object any) (bool, error) {
 	had := false
 
 	err := checked(func(ctx context.Context) (int, error) {
+		// What the graph does not have is not deleted, and that is not what
+		// a layout refuses.
+		has, err := graph.Contains(ctx, object)
+		if err != nil || has != 1 {
+			return 0, err
+		}
+
+		had = true
+
 		laidOut, err := wasm.LaidOut(ctx, graph)
 		if err != nil {
 			return 0, err
@@ -565,13 +578,6 @@ func deleteObject(graph *wasm.Graph, object any) (bool, error) {
 		if laidOut {
 			return 0, ErrLaidOut
 		}
-
-		has, err := graph.Contains(ctx, object)
-		if err != nil || has != 1 {
-			return 0, err
-		}
-
-		had = true
 
 		freed, err := frees(ctx, graph, object)
 		if err != nil {
@@ -1301,8 +1307,13 @@ var ErrGraphviz = errors.New("graphviz")
 // symbol, to start from the first.
 var ErrNotAnObject = wasm.ErrNoObject
 
-// ErrNotInGraph is returned by Delete for an object the graph does not have.
-var ErrNotInGraph = errors.New("the graph does not have it")
+// ErrNotInGraph is returned by Delete for an object the graph does not
+// have, and by every call that is given a node, an edge, a subgraph or an
+// attribute of another root graph than the one it is made on: Graphviz
+// would read it as belonging to that root. Contains, DeleteNode and
+// DeleteEdge answer false for one, and CopyAttr copies from one root to
+// another.
+var ErrNotInGraph = wasm.ErrNotInGraph
 
 // ErrInProgress is returned by the Close of a root graph called from inside
 // a layout or a render of one of its graphs, by one of its callbacks:

@@ -129,6 +129,12 @@ message MessageRule {
   bool anonymous = 3;
   string parent = 4;
   optional bool constructor = 5;
+
+  // in_graph is true for what belongs to one root graph: a graph, a node,
+  // an edge, an attribute. The C functions that take two of them read the
+  // second as belonging to the root of the first, without asking, so Go
+  // refuses one that was read through another root.
+  bool in_graph = 6;
 }
 
 message FieldRule {

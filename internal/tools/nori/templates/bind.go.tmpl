@@ -951,6 +951,34 @@ func (m *WasmModule) toPtrWasmValue(ctx context.Context, _ any) (uint64, error) 
 type wasmStruct interface {
 	getPtr() uint64
 	absent() bool
+	getLife() *life
+}
+
+// ErrNotInGraph is the error of a call given an object the graph it is on
+// does not have. The generated calls return it for a graph, a node, an edge
+// or an attribute that was read through another root graph than the object
+// the call is on: Graphviz reads such an argument as belonging to that
+// object's root, without asking.
+var ErrNotInGraph = errors.New("the graph does not have it")
+
+// elsewhere says that object was read through another root graph than the
+// one whose handles share l. A handle read through no graph, such as one a
+// callback is handed, is not told from that root's.
+func elsewhere(l *life, object wasmStruct) bool {
+	other := object.getLife()
+
+	return l != nil && other != nil && other != l
+}
+
+// lifeOf is the life of the root graph object was read through, and nil
+// for what is no handle.
+func lifeOf(object any) *life {
+	handle, isHandle := object.(wasmStruct)
+	if !isHandle {
+		return nil
+	}
+
+	return handle.getLife()
 }
 
 type numberType interface {
@@ -1194,6 +1222,14 @@ func (v *{{ $msgName }}) withLife(l *life) *{{ $msgName }} {
 	return v
 }
 
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *{{ $msgName }}) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
+}
+
 // absent says that the handle has no object behind it: none was ever
 // there, or the graph it was read through is closed.
 func (v *{{ $msgName }}) absent() bool {
@@ -1329,6 +1365,11 @@ func (v *{{ .Receiver }}) {{ .GoName }}(ctx context.Context, {{- range .Args -}}
 	if err != nil {
 		return zero, err
 	}
+	{{- if .Root }}
+	if elsewhere({{ .Root }}, _arg{{ .Index }}) {
+		return zero, ErrNotInGraph
+	}
+	{{- end }}
 	{{- if .Value.IsOwnedArg }}
 	defer mod.free(ctx, arg{{- .Index -}})
 	{{- else if .Value.IsObjectArrayArg }}
@@ -1371,6 +1412,11 @@ func (v *{{ .Receiver }}) {{ .GoName }}(ctx context.Context, {{- range .Args -}}
 	if err != nil {
 		return err
 	}
+	{{- if .Root }}
+	if elsewhere({{ .Root }}, _arg{{ .Index }}) {
+		return ErrNotInGraph
+	}
+	{{- end }}
 	{{- if .Value.IsOwnedArg }}
 	defer mod.free(ctx, arg{{- .Index -}})
 	{{- else if .Value.IsObjectArrayArg }}
@@ -1401,6 +1447,11 @@ func {{ .GoName }}(ctx context.Context, {{- range .Args -}}_arg{{- .Index }} {{ 
 	if err != nil {
 		return zero, err
 	}
+	{{- if .Root }}
+	if elsewhere({{ .Root }}, _arg{{ .Index }}) {
+		return zero, ErrNotInGraph
+	}
+	{{- end }}
 	{{- if .Value.IsOwnedArg }}
 	defer mod.free(ctx, arg{{- .Index -}})
 	{{- else if .Value.IsObjectArrayArg }}
@@ -1438,6 +1489,11 @@ func {{ .GoName }}(ctx context.Context, {{- range .Args -}}_arg{{- .Index }} {{ 
 	if err != nil {
 		return err
 	}
+	{{- if .Root }}
+	if elsewhere({{ .Root }}, _arg{{ .Index }}) {
+		return ErrNotInGraph
+	}
+	{{- end }}
 	{{- if .Value.IsOwnedArg }}
 	defer mod.free(ctx, arg{{- .Index -}})
 	{{- else if .Value.IsObjectArrayArg }}

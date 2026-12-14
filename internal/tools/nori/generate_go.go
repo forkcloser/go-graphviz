@@ -33,6 +33,12 @@ type GoArg struct {
 	Src       string
 	Dst       string
 	Value     *GoValue
+	// Root is the Go expression of the life of the root graph the call is
+	// on, for an argument that belongs to a graph and so has to share it:
+	// the receiver's when it belongs to one, that of a function's first
+	// argument when it does or may (a void pointer). It is empty for an
+	// argument that is held to no root.
+	Root string
 }
 
 type GoReturn struct {
@@ -79,6 +85,24 @@ func (v *GoValue) IsSlice() bool {
 // IsStruct reports a message type: an object handle over the module's memory.
 func (v *GoValue) IsStruct() bool {
 	return v.typ.Kind == nori.TypeKind_STRUCT
+}
+
+// InGraph reports a pointer to one object that belongs to a root graph (the
+// schema's in_graph): what a call on another root's object refuses.
+func (v *GoValue) InGraph() bool {
+	if v.typ.Kind != nori.TypeKind_STRUCT || v.typ.IsRepeated || v.typ.Pointer != 1 {
+		return false
+	}
+
+	return v.inGraphMessage()
+}
+
+// inGraphMessage reports a message that belongs to a root graph, whatever
+// way the value holds it.
+func (v *GoValue) inGraphMessage() bool {
+	msg, isMessage := v.typ.Ref.(*Message)
+
+	return isMessage && msg.Rule != nil && msg.Rule.InGraph
 }
 
 // IsValueStruct reports a message passed by value, which the C bridge hands
@@ -489,6 +513,12 @@ func (f *GoFile) toExportFunction(fn *FunctionDef, receiver *Type) *GoExportFunc
 	if receiver != nil {
 		receiverName = toPublicGoVariable(receiver.Ref.(*Message).Name)
 	}
+	root := rootOf(receiver, args)
+	for idx, arg := range args {
+		if arg.Value.InGraph() && (receiver != nil || idx > 0) {
+			arg.Root = root
+		}
+	}
 	return &GoExportFunction{
 		Receiver: receiverName,
 		GoName:   toPublicGoVariable(fn.Name),
@@ -496,6 +526,27 @@ func (f *GoFile) toExportFunction(fn *FunctionDef, receiver *Type) *GoExportFunc
 		Args:     args,
 		Return:   retValue,
 	}
+}
+
+// rootOf is the Go expression of the life of the root graph a call is on:
+// the receiver's when it belongs to a graph, that of a function's first
+// argument when it does or may (a void pointer), and empty for any other
+// call. receiver is nil for a function.
+func rootOf(receiver *Type, args []*GoArg) string {
+	if receiver != nil {
+		if (&GoValue{typ: receiver}).inGraphMessage() {
+			return "v.life"
+		}
+		return ""
+	}
+	if len(args) == 0 {
+		return ""
+	}
+	first := args[0].Value
+	if first.InGraph() || (first.typ.Kind == nori.TypeKind_VOIDPTR && !first.typ.IsRepeated) {
+		return "lifeOf(" + args[0].Dst + ")"
+	}
+	return ""
 }
 
 func generateGoFile(file *File) ([]byte, error) {
