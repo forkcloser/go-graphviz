@@ -376,7 +376,12 @@ type Type struct {
 	// To uniquely determine a function between Go and C, some of the arguments need to be flagged.
 	// It is used to specify those arguments.
 	// When using funcptr, you must specify funcbaseptr for one of the arguments.
-	Funcbaseptr   bool `protobuf:"varint,10,opt,name=funcbaseptr,proto3" json:"funcbaseptr,omitempty"`
+	Funcbaseptr bool `protobuf:"varint,10,opt,name=funcbaseptr,proto3" json:"funcbaseptr,omitempty"`
+	// nullable is true for a pointer to a struct the C function takes as
+	// NULL too: a discipline left to its default, an iteration started from
+	// nothing. Go refuses no object for any other struct argument, which the
+	// C function would read without asking whether it is there.
+	Nullable      bool `protobuf:"varint,11,opt,name=nullable,proto3" json:"nullable,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -477,6 +482,13 @@ func (x *Type) GetStringLengthArg() uint64 {
 func (x *Type) GetFuncbaseptr() bool {
 	if x != nil {
 		return x.Funcbaseptr
+	}
+	return false
+}
+
+func (x *Type) GetNullable() bool {
+	if x != nil {
+		return x.Nullable
 	}
 	return false
 }
@@ -1028,7 +1040,7 @@ const file_nori_nori_proto_rawDesc = "" +
 	"\x04args\x18\x04 \x03(\v2\n" +
 	".nori.TypeR\x04args\x12\"\n" +
 	"\x06return\x18\x05 \x01(\v2\n" +
-	".nori.TypeR\x06return\"\xea\x02\n" +
+	".nori.TypeR\x06return\"\x86\x03\n" +
 	"\x04Type\x12\"\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x0e.nori.TypeKindR\x04kind\x12\x10\n" +
 	"\x03ref\x18\x02 \x01(\tR\x03ref\x12\x18\n" +
@@ -1040,7 +1052,8 @@ const file_nori_nori_proto_rawDesc = "" +
 	"\rarray_num_arg\x18\b \x01(\x04H\x01R\varrayNumArg\x88\x01\x01\x12/\n" +
 	"\x11string_length_arg\x18\t \x01(\x04H\x02R\x0fstringLengthArg\x88\x01\x01\x12 \n" +
 	"\vfuncbaseptr\x18\n" +
-	" \x01(\bR\vfuncbaseptrB\f\n" +
+	" \x01(\bR\vfuncbaseptr\x12\x1a\n" +
+	"\bnullable\x18\v \x01(\bR\bnullableB\f\n" +
 	"\n" +
 	"_array_numB\x10\n" +
 	"\x0e_array_num_argB\x14\n" +

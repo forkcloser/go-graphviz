@@ -139,6 +139,7 @@ option (nori.file).export = {
       kind: STRUCT
       ref: "ClientDiscipline"
       pointer: 1
+      nullable: true
     }
     return { 
       kind: STRUCT
@@ -160,6 +161,7 @@ option (nori.file).export = {
       kind: STRUCT
       ref: "ClientDiscipline"
       pointer: 1
+      nullable: true
     }
     return {
       kind: STRUCT
@@ -592,6 +594,7 @@ option (nori.file).export = {
       kind: STRUCT
       ref: "Sym"
       pointer: 1
+      nullable: true
     }
     return {
       kind: STRUCT
@@ -853,6 +856,7 @@ option (nori.file).export = {
       kind: STRUCT
       ref: "DictMethod"
       pointer: 1
+      nullable: true
     }
     return {
       kind: STRUCT
@@ -1901,6 +1905,7 @@ option (nori.file).export = {
       kind: STRUCT
       ref: "File"
       pointer: 1
+      nullable: true
     }
     return { kind: INT }
   }
