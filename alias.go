@@ -73,6 +73,8 @@ var (
 	ErrNotInGraph  = cgraph.ErrNotInGraph
 	ErrUnknownKind = cgraph.ErrUnknownKind
 	ErrInProgress  = cgraph.ErrInProgress
+	ErrOutOfMemory = cgraph.ErrOutOfMemory
+	ErrNotLoaded   = cgraph.ErrNotLoaded
 )
 
 // The errors of an instance and of its renders: the ones gvc returns to a

@@ -1131,7 +1131,7 @@ func openReader(text []byte) (*wasm.Reader, error) {
 	}
 
 	if reader == nil {
-		return nil, fmt.Errorf("%w: a reader for %d bytes of DOT", wasm.ErrOutOfMemory, len(text))
+		return nil, fmt.Errorf("%w: a reader for %d bytes of DOT", ErrOutOfMemory, len(text))
 	}
 
 	return reader, nil
@@ -1353,6 +1353,18 @@ var ErrNotAnObject = wasm.ErrNoObject
 // DeleteEdge answer false for one, and CopyAttr copies from one root to
 // another.
 var ErrNotInGraph = wasm.ErrNotInGraph
+
+// ErrOutOfMemory is returned by a call given more than the Graphviz
+// WebAssembly module's memory can take, which ends at 4 GiB: a text, a name
+// or a value too large for what is left of it. The size asked for follows
+// it. The gvc package returns it too.
+var ErrOutOfMemory = wasm.ErrOutOfMemory
+
+// ErrNotLoaded is returned by every function that reaches Graphviz, of this
+// package and of gvc, when the Graphviz WebAssembly module could not be
+// loaded, which is tried once, when the package is imported. Why it could
+// not follows it.
+var ErrNotLoaded = wasm.ErrNotLoaded
 
 // ErrInProgress is returned by the Close of a root graph called from inside
 // a layout or a render of one of its graphs, by one of its callbacks:

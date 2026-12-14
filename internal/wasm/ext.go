@@ -923,8 +923,9 @@ func getterFailed(err error) {
 	}
 }
 
-// ErrNotLoaded is returned by a call made before the Graphviz WebAssembly
-// module was loaded, or after loading failed without an error of its own.
+// ErrNotLoaded is returned by every call when the Graphviz WebAssembly
+// module could not be loaded, which is tried once, at import. Why it could
+// not follows it.
 var ErrNotLoaded = errors.New("the Graphviz WebAssembly module is not loaded")
 
 // ErrMemoryAccess is returned by a read or write of the module's memory at
