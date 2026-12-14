@@ -257,16 +257,9 @@ func TestSetterTouchesOneObject(t *testing.T) {
 	}
 }
 
-// Graphviz's kinds of object, as Graph.NextAttr takes them.
-const (
-	kindGraph = 0
-	kindNode  = 1
-	kindEdge  = 2
-)
-
 // declared is the attributes a graph declares for a kind of object, each
 // with its default.
-func declared(t *testing.T, graph *graphviz.Graph, kind int) map[string]string {
+func declared(t *testing.T, graph *graphviz.Graph, kind graphviz.ObjectTag) map[string]string {
 	t.Helper()
 
 	defaults := map[string]string{}
@@ -334,14 +327,14 @@ func TestEverySetterDrawsItsDOT(t *testing.T) {
 
 	for _, target := range []struct {
 		name string
-		kind int
+		kind graphviz.ObjectTag
 		of   func(p pieces) any
 		read func(p pieces, name string) string
 	}{
-		{"Node", kindNode, func(p pieces) any { return p.a }, func(p pieces, name string) string { return p.a.GetStr(name) }},
-		{"Edge", kindEdge, func(p pieces) any { return p.ab }, func(p pieces, name string) string { return p.ab.GetStr(name) }},
-		{"Cluster", kindGraph, func(p pieces) any { return p.x }, func(p pieces, name string) string { return p.x.GetStr(name) }},
-		{"Graph", kindGraph, func(p pieces) any { return p.graph }, func(p pieces, name string) string { return p.graph.GetStr(name) }},
+		{"Node", graphviz.NODE, func(p pieces) any { return p.a }, func(p pieces, name string) string { return p.a.GetStr(name) }},
+		{"Edge", graphviz.EDGE, func(p pieces) any { return p.ab }, func(p pieces, name string) string { return p.ab.GetStr(name) }},
+		{"Cluster", graphviz.GRAPH, func(p pieces) any { return p.x }, func(p pieces, name string) string { return p.x.GetStr(name) }},
+		{"Graph", graphviz.GRAPH, func(p pieces) any { return p.graph }, func(p pieces, name string) string { return p.graph.GetStr(name) }},
 	} {
 		setters := reflect.TypeOf(target.of(pieces{}))
 

@@ -140,7 +140,7 @@ func notInTheGraph(t *testing.T, state string, live *cgraph.Graph, foreign map[r
 		t.Fatal("no graph among the other graph's objects")
 	}
 
-	declared, err := other.Attr(int(cgraph.NODE), "shape", "box")
+	declared, err := other.Attr(cgraph.NODE, "shape", "box")
 	if err != nil || declared == nil {
 		t.Fatalf("declaring an attribute in the other graph: %v, %v", declared, err)
 	}
