@@ -289,6 +289,12 @@ func (v *Edge) Forget() {
 	}
 }
 
+// Root is graph's root. ctx is the context of the caller's stay in the
+// module.
+func Root(ctx context.Context, graph *Graph) (*Graph, error) {
+	return graph.getRoot(ctx)
+}
+
 // IsRoot says whether graph is its own root. ctx is the context of the
 // caller's stay in the module.
 func IsRoot(ctx context.Context, graph *Graph) (bool, error) {

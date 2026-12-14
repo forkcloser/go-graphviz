@@ -427,6 +427,12 @@ char *bridge_version(void) {
   return version;
 }
 
+// bridge_object_id is the ID of a graph, a node or an edge, which Graphviz
+// reads with a macro (AGID) and no function.
+uint64_t bridge_object_id(void *obj) {
+  return AGID(obj);
+}
+
 // bridge_render_data is gvRenderData, and deletes the jobs of a render that
 // failed. For a format it does not know, gvRenderData returns with its job
 // still on the context, named by the caller's format string, which the

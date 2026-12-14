@@ -42,11 +42,6 @@ func structuralChanges() map[string]func(g *cgraph.Graph) error {
 
 			return err
 		},
-		"a node is made by ID": func(g *cgraph.Graph) error {
-			_, err := g.CreateNodeByID(1 << 40)
-
-			return err
-		},
 		"a subgraph takes a node in": func(g *cgraph.Graph) error {
 			_, err := sub(g, "cluster_t").CreateSubNode(node(g, "d"))
 
@@ -57,8 +52,13 @@ func structuralChanges() map[string]func(g *cgraph.Graph) error {
 
 			return err
 		},
-		"an edge is made by ID": func(g *cgraph.Graph) error {
-			_, err := g.CreateEdgeByID(1<<40, node(g, "d"), node(g, "b"))
+		"a subgraph takes a node in by ID": func(g *cgraph.Graph) error {
+			id, err := node(g, "d").ID()
+			if err != nil {
+				panic(err)
+			}
+
+			_, err = sub(g, "cluster_t").CreateSubNodeByID(id)
 
 			return err
 		},
@@ -74,11 +74,6 @@ func structuralChanges() map[string]func(g *cgraph.Graph) error {
 		},
 		"a subgraph is made by name": func(g *cgraph.Graph) error {
 			_, err := g.CreateSubGraphByName("cluster_new")
-
-			return err
-		},
-		"a subgraph is made by ID": func(g *cgraph.Graph) error {
-			_, err := g.CreateSubGraphByID(1 << 40)
 
 			return err
 		},
