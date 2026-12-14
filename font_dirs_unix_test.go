@@ -5,8 +5,9 @@ package graphviz_test
 import (
 	"os"
 	"path/filepath"
-	"syscall"
 	"testing"
+
+	"golang.org/x/sys/unix"
 )
 
 // What is named like a font and is no file is not opened: a named pipe in a
@@ -28,7 +29,7 @@ func TestAPipeNamedLikeAFontIsNotRead(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := syscall.Mkfifo(filepath.Join(dir, "pipe.ttf"), 0o600); err != nil {
+	if err := unix.Mkfifo(filepath.Join(dir, "pipe.ttf"), 0o600); err != nil {
 		t.Skipf("no named pipe here: %v", err)
 	}
 

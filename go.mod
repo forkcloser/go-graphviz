@@ -6,9 +6,7 @@ require (
 	github.com/forkcloser/go-xos v1.0.0-rc.1
 	github.com/tetratelabs/wazero v1.12.0
 	golang.org/x/image v0.49.0
+	golang.org/x/sys v0.51.0
 )
 
-require (
-	golang.org/x/sys v0.51.0 // indirect
-	golang.org/x/text v0.45.0 // indirect
-)
+require golang.org/x/text v0.45.0 // indirect
