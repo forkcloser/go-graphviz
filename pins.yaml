@@ -21,9 +21,11 @@
 # build runs on (CI's Linux x86_64, the Linux arm64 and macOS arm64 of
 # laptops and microVMs) are three entries each, moved together. The wasi-sdk
 # is the one the library was compiled with, which its BUILD file names and
-# build.sh holds the pin to. Those projects sign nothing limen verifies, so
-# their method is the download itself: TLS at refresh time, the digest at
-# every build after.
+# build.sh holds the pin to. So a release of the wasi-sdk is no bump here:
+# renovate.json disables its proposals, and its entries move by hand, in the
+# change that moves graphviz to a library another compiler built. Those
+# projects sign nothing limen verifies, so their method is the download
+# itself: TLS at refresh time, the digest at every build after.
 pins:
   - name: graphviz
     renovate: github-releases packcloser/graphviz
