@@ -381,13 +381,13 @@ func TestARenderFromInsideARenderIsRefused(t *testing.T) {
 // layingOutEngine is a render engine that asks for a layout at the end of
 // each node it draws.
 type layingOutEngine struct {
-	*graphviz.DefaultRenderEngine
+	*gvc.DefaultRenderEngine
 
 	ask     func() error
 	answers []error
 }
 
-func (e *layingOutEngine) EndNode(_ context.Context, _ *graphviz.Job) error {
+func (e *layingOutEngine) EndNode(_ context.Context, _ *gvc.Job) error {
 	e.answers = append(e.answers, e.ask())
 
 	return nil
@@ -397,14 +397,14 @@ func (e *layingOutEngine) EndNode(_ context.Context, _ *graphviz.Job) error {
 func TestARenderEnginesMethodIsRefusedALayout(t *testing.T) {
 	ctx := t.Context()
 
-	engine := &layingOutEngine{DefaultRenderEngine: new(graphviz.DefaultRenderEngine)}
+	engine := &layingOutEngine{DefaultRenderEngine: new(gvc.DefaultRenderEngine)}
 
-	render, err := graphviz.NewRenderPlugin(ctx, "asking", engine)
+	render, err := gvc.NewRenderPlugin(ctx, "asking", engine)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	device, err := graphviz.NewDevicePlugin(ctx, "asking:asking")
+	device, err := gvc.NewDevicePlugin(ctx, "asking:asking")
 	if err != nil {
 		t.Fatal(err)
 	}

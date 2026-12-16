@@ -5,7 +5,8 @@ import (
 	"github.com/forkcloser/go-graphviz/gvc"
 )
 
-// types from cgraph package.
+// The graph is cgraph's, and all of cgraph is named here: its types, their
+// values, its errors and, in graphviz.go, its functions.
 type (
 	Graph           = cgraph.Graph
 	Node            = cgraph.Node
@@ -18,6 +19,7 @@ type (
 	ClusterMode     = cgraph.ClusterMode
 	DirType         = cgraph.DirType
 	ImagePos        = cgraph.ImagePos
+	ImageScale      = cgraph.ImageScale
 	JustType        = cgraph.JustType
 	LabelLocation   = cgraph.LabelLocation
 	ModeType        = cgraph.ModeType
@@ -37,36 +39,15 @@ type (
 	EdgeStyle       = cgraph.EdgeStyle
 )
 
-// types from gvc package.
+// What a font loader is written with (SetFontLoader). The rest of gvc is
+// gvc's: its contexts and its plugins are made there.
 type (
-	Plugin              = gvc.Plugin
-	Context             = gvc.Context
-	DevicePlugin        = gvc.DevicePlugin
-	DeviceFeature       = gvc.DeviceFeature
-	DevicePluginOption  = gvc.DevicePluginOption
-	RenderPlugin        = gvc.RenderPlugin
-	RenderEngine        = gvc.RenderEngine
-	DefaultRenderEngine = gvc.DefaultRenderEngine
-	RenderFeature       = gvc.RenderFeature
-	RenderPluginOption  = gvc.RenderPluginOption
-	TextLayoutPlugin    = gvc.TextLayoutPlugin
-	ColorType           = gvc.ColorType
-	LabelType           = gvc.LabelType
-	Job                 = gvc.Job
-	PointFloat          = gvc.PointFloat
-	TextSpan            = gvc.TextSpan
-	TextFont            = gvc.TextFont
-	PostScriptAlias     = gvc.PostScriptAlias
-	Scale               = gvc.Scale
-	Translation         = gvc.Translation
-	ObjectState         = gvc.ObjectState
-	FillType            = gvc.FillType
-	PenType             = gvc.PenType
-	Color               = gvc.Color
-	FontLoader          = gvc.FontLoader
+	FontLoader      = gvc.FontLoader
+	TextFont        = gvc.TextFont
+	PostScriptAlias = gvc.PostScriptAlias
 )
 
-// variables from cgraph package.
+// The kinds of graph Graphviz.Graph opens (WithDirectedType).
 var (
 	Directed         = cgraph.Directed
 	StrictDirected   = cgraph.StrictDirected
@@ -74,7 +55,39 @@ var (
 	StrictUnDirected = cgraph.StrictUnDirected
 )
 
-// const variables from cgraph package.
+// The kinds of object an attribute is declared for.
+var (
+	GRAPH   = cgraph.GRAPH
+	NODE    = cgraph.NODE
+	EDGE    = cgraph.EDGE
+	OUTEDGE = cgraph.OUTEDGE
+	INEDGE  = cgraph.INEDGE
+)
+
+// The errors of a graph's methods and of the parsers.
+var (
+	ErrGraphviz    = cgraph.ErrGraphviz
+	ErrNoGraph     = cgraph.ErrNoGraph
+	ErrLaidOut     = cgraph.ErrLaidOut
+	ErrNotAnObject = cgraph.ErrNotAnObject
+	ErrNotInGraph  = cgraph.ErrNotInGraph
+	ErrInProgress  = cgraph.ErrInProgress
+)
+
+// The errors of an instance and of its renders: the ones gvc returns to a
+// function of this package. gvc.ErrInProgress is ErrInProgress.
+var (
+	ErrNoContext     = gvc.ErrNoContext
+	ErrClosed        = gvc.ErrClosed
+	ErrReported      = gvc.ErrReported
+	ErrOverlap       = gvc.ErrOverlap
+	ErrCallbackPanic = gvc.ErrCallbackPanic
+	ErrTrapped       = gvc.ErrTrapped
+	ErrImageTooLarge = gvc.ErrImageTooLarge
+	ErrPageTooLarge  = gvc.ErrPageTooLarge
+	ErrRotation      = gvc.ErrRotation
+)
+
 const (
 	NormalArrow   = cgraph.NormalArrow
 	InvArrow      = cgraph.InvArrow
@@ -119,6 +132,14 @@ const (
 	BottomLeftPos     = cgraph.BottomLeftPos
 	BottomCenteredPos = cgraph.BottomCenteredPos
 	BottomRightPos    = cgraph.BottomRightPos
+)
+
+const (
+	ImageScaleDefault = cgraph.ImageScaleDefault
+	ImageScaleTrue    = cgraph.ImageScaleTrue
+	ImageScaleWidth   = cgraph.ImageScaleWidth
+	ImageScaleHeight  = cgraph.ImageScaleHeight
+	ImageScaleBoth    = cgraph.ImageScaleBoth
 )
 
 const (
@@ -302,30 +323,4 @@ const (
 	DashedEdgeStyle = cgraph.DashedEdgeStyle
 	DottedEdgeStyle = cgraph.DottedEdgeStyle
 	BoldEdgeStyle   = cgraph.BoldEdgeStyle
-)
-
-// functions from cgraph package.
-var (
-	ParseFile  = cgraph.ParseFile
-	ParseBytes = cgraph.ParseBytes
-)
-
-// functions from gvc package.
-var (
-	SetFontLoader       = gvc.SetFontLoader
-	DefaultPlugins      = gvc.DefaultPlugins
-	WithDeviceQuality   = gvc.WithDeviceQuality
-	WithDeviceFeatures  = gvc.WithDeviceFeatures
-	WithDeviceDPI       = gvc.WithDeviceDPI
-	NewDevicePlugin     = gvc.NewDevicePlugin
-	PNGDevicePlugin     = gvc.PNGDevicePlugin
-	JPGDevicePlugin     = gvc.JPGDevicePlugin
-	WithRenderQuality   = gvc.WithRenderQuality
-	WithRenderFeatures  = gvc.WithRenderFeatures
-	WithRenderColorType = gvc.WithRenderColorType
-	WithRenderPAD       = gvc.WithRenderPAD
-	NewRenderPlugin     = gvc.NewRenderPlugin
-	PNGRenderPlugin     = gvc.PNGRenderPlugin
-	JPGRenderPlugin     = gvc.JPGRenderPlugin
-	NewTextLayoutPlugin = gvc.NewTextLayoutPlugin
 )

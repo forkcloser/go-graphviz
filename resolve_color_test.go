@@ -13,22 +13,22 @@ import (
 // color Graphviz resolved, in the form the plugin asked for, and that keeps
 // the pen color it is then given to draw each ellipse with.
 type recoloringEngine struct {
-	*graphviz.DefaultRenderEngine
+	*gvc.DefaultRenderEngine
 
-	set      func(*graphviz.Color)
-	read     func(*graphviz.Color) any
+	set      func(*gvc.Color)
+	read     func(*gvc.Color) any
 	resolved []any
 	drawn    []any
 }
 
-func (e *recoloringEngine) ResolveColor(_ context.Context, _ *graphviz.Job, color *graphviz.Color) error {
+func (e *recoloringEngine) ResolveColor(_ context.Context, _ *gvc.Job, color *gvc.Color) error {
 	e.resolved = append(e.resolved, e.read(color))
 	e.set(color)
 
 	return nil
 }
 
-func (e *recoloringEngine) Ellipse(_ context.Context, job *graphviz.Job, _ []*graphviz.PointFloat, _ bool) error {
+func (e *recoloringEngine) Ellipse(_ context.Context, job *gvc.Job, _ []*gvc.PointFloat, _ bool) error {
 	e.drawn = append(e.drawn, e.read(job.Object().PenColor())) //nolint:contextcheck // getters take no context
 
 	return nil
@@ -42,60 +42,60 @@ func TestResolveColorSetsTheColorDrawnWith(t *testing.T) {
 
 	for _, form := range []struct {
 		name      string
-		colorType graphviz.ColorType
+		colorType gvc.ColorType
 		red       any
 		want      any
-		set       func(*graphviz.Color)
-		read      func(*graphviz.Color) any
+		set       func(*gvc.Color)
+		read      func(*gvc.Color) any
 	}{
 		{
 			name:      "RGBADouble",
 			colorType: gvc.RGBADouble,
 			red:       [4]float64{1, 0, 0, 1},
 			want:      [4]float64{0.25, 0.5, 0.75, 1},
-			set:       func(c *graphviz.Color) { c.SetRGBADouble([4]float64{0.25, 0.5, 0.75, 1}) },
-			read:      func(c *graphviz.Color) any { return c.RGBADouble() },
+			set:       func(c *gvc.Color) { c.SetRGBADouble([4]float64{0.25, 0.5, 0.75, 1}) },
+			read:      func(c *gvc.Color) any { return c.RGBADouble() },
 		},
 		{
 			name:      "RGBAByte",
 			colorType: gvc.RGBAByte,
 			red:       [4]uint{255, 0, 0, 255},
 			want:      [4]uint{7, 2, 250, 9},
-			set:       func(c *graphviz.Color) { c.SetRGBAUint([4]uint{7, 2, 250, 9}) },
-			read:      func(c *graphviz.Color) any { return c.RGBAUint() },
+			set:       func(c *gvc.Color) { c.SetRGBAUint([4]uint{7, 2, 250, 9}) },
+			read:      func(c *gvc.Color) any { return c.RGBAUint() },
 		},
 		{
 			name:      "RGBAWord",
 			colorType: gvc.RGBAWord,
 			red:       [4]int{65535, 0, 0, 65535},
 			want:      [4]int{7, 2, 65535, 9},
-			set:       func(c *graphviz.Color) { c.SetRGBAInt([4]int{7, 2, 65535, 9}) },
-			read:      func(c *graphviz.Color) any { return c.RGBAInt() },
+			set:       func(c *gvc.Color) { c.SetRGBAInt([4]int{7, 2, 65535, 9}) },
+			read:      func(c *gvc.Color) any { return c.RGBAInt() },
 		},
 		{
 			name:      "HSVADouble",
 			colorType: gvc.HSVADouble,
 			red:       [4]float64{0, 1, 1, 1},
 			want:      [4]float64{0.125, 0.5, 0.0625, 1},
-			set:       func(c *graphviz.Color) { c.SetHSVA([4]float64{0.125, 0.5, 0.0625, 1}) },
-			read:      func(c *graphviz.Color) any { return c.HSVA() },
+			set:       func(c *gvc.Color) { c.SetHSVA([4]float64{0.125, 0.5, 0.0625, 1}) },
+			read:      func(c *gvc.Color) any { return c.HSVA() },
 		},
 	} {
 		t.Run(form.name, func(t *testing.T) {
 			engine := &recoloringEngine{
-				DefaultRenderEngine: new(graphviz.DefaultRenderEngine),
+				DefaultRenderEngine: new(gvc.DefaultRenderEngine),
 				set:                 form.set,
 				read:                form.read,
 			}
 
 			format := "recolor" + form.name
 
-			render, err := graphviz.NewRenderPlugin(ctx, format, engine, graphviz.WithRenderColorType(form.colorType))
+			render, err := gvc.NewRenderPlugin(ctx, format, engine, gvc.WithRenderColorType(form.colorType))
 			if err != nil {
 				t.Fatal(err)
 			}
 
-			device, err := graphviz.NewDevicePlugin(ctx, format+":"+format)
+			device, err := gvc.NewDevicePlugin(ctx, format+":"+format)
 			if err != nil {
 				t.Fatal(err)
 			}

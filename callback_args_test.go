@@ -6,29 +6,30 @@ import (
 	"testing"
 
 	"github.com/forkcloser/go-graphviz"
+	"github.com/forkcloser/go-graphviz/gvc"
 )
 
 // fillRecorder is a render engine that keeps the fill flag Graphviz passes
 // with each shape, by kind of shape.
 type fillRecorder struct {
-	*graphviz.DefaultRenderEngine
+	*gvc.DefaultRenderEngine
 
 	fills map[string][]bool
 }
 
-func (r *fillRecorder) Ellipse(_ context.Context, _ *graphviz.Job, _ []*graphviz.PointFloat, filled bool) error {
+func (r *fillRecorder) Ellipse(_ context.Context, _ *gvc.Job, _ []*gvc.PointFloat, filled bool) error {
 	r.fills["ellipse"] = append(r.fills["ellipse"], filled)
 
 	return nil
 }
 
-func (r *fillRecorder) Polygon(_ context.Context, _ *graphviz.Job, _ []*graphviz.PointFloat, filled bool) error {
+func (r *fillRecorder) Polygon(_ context.Context, _ *gvc.Job, _ []*gvc.PointFloat, filled bool) error {
 	r.fills["polygon"] = append(r.fills["polygon"], filled)
 
 	return nil
 }
 
-func (r *fillRecorder) BezierCurve(_ context.Context, _ *graphviz.Job, _ []*graphviz.PointFloat, filled bool) error {
+func (r *fillRecorder) BezierCurve(_ context.Context, _ *gvc.Job, _ []*gvc.PointFloat, filled bool) error {
 	r.fills["bezier"] = append(r.fills["bezier"], filled)
 
 	return nil
@@ -42,16 +43,16 @@ func TestCallbackNarrowArguments(t *testing.T) {
 	ctx := t.Context()
 
 	engine := &fillRecorder{
-		DefaultRenderEngine: new(graphviz.DefaultRenderEngine),
+		DefaultRenderEngine: new(gvc.DefaultRenderEngine),
 		fills:               map[string][]bool{},
 	}
 
-	render, err := graphviz.NewRenderPlugin(ctx, "fills", engine)
+	render, err := gvc.NewRenderPlugin(ctx, "fills", engine)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	device, err := graphviz.NewDevicePlugin(ctx, "fills:fills")
+	device, err := gvc.NewDevicePlugin(ctx, "fills:fills")
 	if err != nil {
 		t.Fatal(err)
 	}

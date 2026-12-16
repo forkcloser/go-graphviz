@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/forkcloser/go-graphviz"
+	"github.com/forkcloser/go-graphviz/gvc"
 )
 
 // RenderFilename writes the rendered graph, in every format, to the file
@@ -134,12 +135,12 @@ func TestRenderWritesOntoGraph(t *testing.T) {
 func TestRenderFilenameKeepsTheFileOnFailure(t *testing.T) {
 	ctx := t.Context()
 
-	render, err := graphviz.NewRenderPlugin(ctx, "refused", &refusingEngine{new(graphviz.DefaultRenderEngine)})
+	render, err := gvc.NewRenderPlugin(ctx, "refused", &refusingEngine{new(gvc.DefaultRenderEngine)})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	device, err := graphviz.NewDevicePlugin(ctx, "refused:refused")
+	device, err := gvc.NewDevicePlugin(ctx, "refused:refused")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -9,18 +9,19 @@ import (
 	"time"
 
 	"github.com/forkcloser/go-graphviz"
+	"github.com/forkcloser/go-graphviz/gvc"
 )
 
 // holdingEngine is a render engine that stops in its first callback until
 // it is released, holding the module as a long layout does.
 type holdingEngine struct {
-	*graphviz.DefaultRenderEngine
+	*gvc.DefaultRenderEngine
 
 	inside, release chan struct{}
 	held            bool
 }
 
-func (h *holdingEngine) BeginJob(context.Context, *graphviz.Job) error {
+func (h *holdingEngine) BeginJob(context.Context, *gvc.Job) error {
 	if !h.held {
 		h.held = true
 
@@ -41,17 +42,17 @@ func TestADroppedPluginDoesNotHoldUpOtherCleanups(t *testing.T) {
 	ctx := t.Context()
 
 	holder := &holdingEngine{
-		DefaultRenderEngine: new(graphviz.DefaultRenderEngine),
+		DefaultRenderEngine: new(gvc.DefaultRenderEngine),
 		inside:              make(chan struct{}),
 		release:             make(chan struct{}),
 	}
 
-	render, err := graphviz.NewRenderPlugin(ctx, "hold", holder)
+	render, err := gvc.NewRenderPlugin(ctx, "hold", holder)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	device, err := graphviz.NewDevicePlugin(ctx, "hold:hold")
+	device, err := gvc.NewDevicePlugin(ctx, "hold:hold")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +73,7 @@ func TestADroppedPluginDoesNotHoldUpOtherCleanups(t *testing.T) {
 
 	// Plugins built and dropped: their cleanups are due at a collection.
 	for range 64 {
-		if _, err := graphviz.NewRenderPlugin(ctx, "dropped", new(graphviz.DefaultRenderEngine)); err != nil {
+		if _, err := gvc.NewRenderPlugin(ctx, "dropped", new(gvc.DefaultRenderEngine)); err != nil {
 			t.Fatal(err)
 		}
 	}

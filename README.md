@@ -237,19 +237,19 @@ skips those tests.
    against the digests in [pins.yaml](./pins.yaml). No container: the build is
    reproducible, and CI rebuilds the committed blob on Linux and macOS and
    compares the bytes.
-3. Uses Graphviz functionality from the sub-packages `cgraph` and `gvc` via the `internal/wasm` package.
-4. `graphviz` package provides facade interface for all sub packages.
+3. The `cgraph` and `gvc` packages mirror Graphviz's libcgraph and libgvc over the `internal/wasm` package: the graph, and Graphviz's own sequence, a context and a layout its caller makes, renders and frees, with the plugins a render is made of.
+4. The `graphviz` package is the one a program imports: an instance that lays a graph out, renders it and frees the layout in one call, and all of `cgraph` under its own names. Of `gvc` it names the errors its functions return and the font loader; a program that writes a plugin, or makes and frees a layout itself, imports `gvc` as well.
 
 Graphviz runs as one WebAssembly module for the process. If a graph makes it
 trap (a stack it overflows, an access outside its memory), that call and every
-call after it return `gvc.ErrTrapped` (a getter, which has no error to return,
+call after it return `graphviz.ErrTrapped` (a getter, which has no error to return,
 its zero value), and the process has to be restarted to render again: a trap leaves Graphviz's state half-updated, so no call is let in
 to draw from it, and no fresh module takes its place, since every graph and
 context a caller holds lives in the one that trapped.
 
 A render during which Graphviz reports an error and goes on, a record or an
 HTML label it cannot read for one, is written whole, and `Render` then returns
-that error, a `gvc.ErrReported`. `RenderImage` returns its image with it, and
+that error, a `graphviz.ErrReported`. `RenderImage` returns its image with it, and
 `RenderFilename` has written its file. Any other error of Graphviz's is a
 render that failed, with nothing written.
 

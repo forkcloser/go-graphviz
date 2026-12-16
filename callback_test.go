@@ -30,10 +30,10 @@ func closeOrError(t *testing.T, closeFn func() error) {
 // refusingEngine is a render engine whose BeginPage fails, the first
 // callback of a job that has something to fail.
 type refusingEngine struct {
-	*graphviz.DefaultRenderEngine
+	*gvc.DefaultRenderEngine
 }
 
-func (*refusingEngine) BeginPage(_ context.Context, _ *graphviz.Job) error {
+func (*refusingEngine) BeginPage(_ context.Context, _ *gvc.Job) error {
 	return errPage
 }
 
@@ -43,12 +43,12 @@ func (*refusingEngine) BeginPage(_ context.Context, _ *graphviz.Job) error {
 func TestRenderEngineError(t *testing.T) {
 	ctx := t.Context()
 
-	render, err := graphviz.NewRenderPlugin(ctx, "refuse", &refusingEngine{new(graphviz.DefaultRenderEngine)})
+	render, err := gvc.NewRenderPlugin(ctx, "refuse", &refusingEngine{new(gvc.DefaultRenderEngine)})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	device, err := graphviz.NewDevicePlugin(ctx, "refuse:refuse")
+	device, err := gvc.NewDevicePlugin(ctx, "refuse:refuse")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,10 +136,10 @@ func TestLoadImageError(t *testing.T) {
 
 // panickingEngine is a render engine whose BeginPage panics.
 type panickingEngine struct {
-	*graphviz.DefaultRenderEngine
+	*gvc.DefaultRenderEngine
 }
 
-func (*panickingEngine) BeginPage(_ context.Context, _ *graphviz.Job) error {
+func (*panickingEngine) BeginPage(_ context.Context, _ *gvc.Job) error {
 	panic("page panicked")
 }
 
@@ -150,12 +150,12 @@ func (*panickingEngine) BeginPage(_ context.Context, _ *graphviz.Job) error {
 func TestRenderEnginePanic(t *testing.T) {
 	ctx := t.Context()
 
-	render, err := graphviz.NewRenderPlugin(ctx, "panic", &panickingEngine{new(graphviz.DefaultRenderEngine)})
+	render, err := gvc.NewRenderPlugin(ctx, "panic", &panickingEngine{new(gvc.DefaultRenderEngine)})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	device, err := graphviz.NewDevicePlugin(ctx, "panic:panic")
+	device, err := gvc.NewDevicePlugin(ctx, "panic:panic")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,10 +195,10 @@ func TestRenderEnginePanic(t *testing.T) {
 // cornerPanickingEngine panics in a callback Graphviz hands a shape's
 // corners, which the bridge copies for it.
 type cornerPanickingEngine struct {
-	*graphviz.DefaultRenderEngine
+	*gvc.DefaultRenderEngine
 }
 
-func (*cornerPanickingEngine) Polygon(context.Context, *graphviz.Job, []*graphviz.PointFloat, bool) error {
+func (*cornerPanickingEngine) Polygon(context.Context, *gvc.Job, []*gvc.PointFloat, bool) error {
 	panic("polygon panicked")
 }
 
@@ -224,17 +224,17 @@ func TestAFailedCallbackLeavesNoMemory(t *testing.T) {
 
 	src.WriteString(" }")
 
-	for name, engine := range map[string]graphviz.RenderEngine{
-		"a callback that returns an error":             &refusingEngine{new(graphviz.DefaultRenderEngine)},
-		"a callback that panics":                       &panickingEngine{new(graphviz.DefaultRenderEngine)},
-		"a callback that panics, its arguments copied": &cornerPanickingEngine{new(graphviz.DefaultRenderEngine)},
+	for name, engine := range map[string]gvc.RenderEngine{
+		"a callback that returns an error":             &refusingEngine{new(gvc.DefaultRenderEngine)},
+		"a callback that panics":                       &panickingEngine{new(gvc.DefaultRenderEngine)},
+		"a callback that panics, its arguments copied": &cornerPanickingEngine{new(gvc.DefaultRenderEngine)},
 	} {
-		render, err := graphviz.NewRenderPlugin(ctx, "fails", engine)
+		render, err := gvc.NewRenderPlugin(ctx, "fails", engine)
 		if err != nil {
 			t.Fatal(err)
 		}
 
-		device, err := graphviz.NewDevicePlugin(ctx, "fails:fails")
+		device, err := gvc.NewDevicePlugin(ctx, "fails:fails")
 		if err != nil {
 			t.Fatal(err)
 		}
