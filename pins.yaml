@@ -43,9 +43,9 @@ pins:
     url: https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-${version}/wasi-sdk-${version}.0-x86_64-linux.tar.gz
     verify: download
     digest:
-      version: 34
-      source: e21d73d04aece0e54c78b68e2d370de247e4bd52ab4c73d049099656e00fe59b
-      sha256: b761e3a0721dbae9c09a0059e5fdb2bf917d1b4a8a7b430fb3b5aafb0984b2c4
+      version: 35
+      source: 7165bdc08bd78d4f0be380ec4c0ae40855bcf8baa3d02d35eb710043efd6a73c
+      sha256: 92848e3c1e3ba924d88489232ab916af7e7ff143ae9dd5f0e437ee0ba4e88d72
   - name: wasi-sdk-linux-arm64
     renovate: github-releases WebAssembly/wasi-sdk
     extract-version: ^wasi-sdk-(?<version>\d+)$
@@ -53,9 +53,9 @@ pins:
     url: https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-${version}/wasi-sdk-${version}.0-arm64-linux.tar.gz
     verify: download
     digest:
-      version: 34
-      source: 8cdcf556f9f3e3a1b88977d77d8fcc74ef5eec306c7dd1ddfdf9dd8402bd0310
-      sha256: f7e243dff54d60bcc576e94d6166b69f410f2500ae4a9ceef34315be10e77971
+      version: 35
+      source: 6a605023dd6a821da3a717b7f05d46c2bfc6cc26d4090cc6d8963cf9e9cc67f3
+      sha256: 9f80f1cf1a9fcbcd205a9ac1f0a73b3e979b1f21a91838969429a4fd6401c76d
   - name: wasi-sdk-macos-arm64
     renovate: github-releases WebAssembly/wasi-sdk
     extract-version: ^wasi-sdk-(?<version>\d+)$
@@ -63,9 +63,9 @@ pins:
     url: https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-${version}/wasi-sdk-${version}.0-arm64-macos.tar.gz
     verify: download
     digest:
-      version: 34
-      source: 2247654785cc11f720aa4d898064ff9c4d40196e72bacac640677c71bc6e6664
-      sha256: 9c59398106b417f8f14913380fdf0097a8cc0ff4af9eb3ce0065a859e88d49e9
+      version: 35
+      source: c2bac32cc241b26229497f21e5983fd7deab77b3f51bf01f1a1012365e76158b
+      sha256: 257b6c4cf1fa06006418c59e7c53a5ccf7d7020a8f18698ddef5550c17db3109
   - name: binaryen-linux-amd64
     renovate: github-releases WebAssembly/binaryen
     extract-version: ^version_(?<version>\d+)$
