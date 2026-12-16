@@ -39,7 +39,7 @@ pins:
   - name: wasi-sdk-linux-amd64
     renovate: github-releases WebAssembly/wasi-sdk
     extract-version: ^wasi-sdk-(?<version>\d+)$
-    version: 34
+    version: 35
     url: https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-${version}/wasi-sdk-${version}.0-x86_64-linux.tar.gz
     verify: download
     digest:
@@ -49,7 +49,7 @@ pins:
   - name: wasi-sdk-linux-arm64
     renovate: github-releases WebAssembly/wasi-sdk
     extract-version: ^wasi-sdk-(?<version>\d+)$
-    version: 34
+    version: 35
     url: https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-${version}/wasi-sdk-${version}.0-arm64-linux.tar.gz
     verify: download
     digest:
@@ -59,7 +59,7 @@ pins:
   - name: wasi-sdk-macos-arm64
     renovate: github-releases WebAssembly/wasi-sdk
     extract-version: ^wasi-sdk-(?<version>\d+)$
-    version: 34
+    version: 35
     url: https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-${version}/wasi-sdk-${version}.0-arm64-macos.tar.gz
     verify: download
     digest:
