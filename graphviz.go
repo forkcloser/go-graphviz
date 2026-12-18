@@ -57,7 +57,7 @@ import (
 	"iter"
 	"sync/atomic"
 
-	"github.com/forkcloser/go-xos"
+	"go.farcloser.world/xos"
 
 	"github.com/forkcloser/go-graphviz/cgraph"
 	"github.com/forkcloser/go-graphviz/gvc"
