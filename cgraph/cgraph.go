@@ -1188,7 +1188,8 @@ var ErrGraphviz = errors.New("graphviz")
 
 // ErrNotAnObject is returned by a call that takes a graph, a node or an edge
 // as any value, for a value that is none of them: a nil one, and a handle
-// with no object behind it, included.
+// with no object behind it, included. The gvc package returns it for such a
+// graph given to its Layout or to a render.
 var ErrNotAnObject = errors.New("not a graph, a node or an edge")
 
 // ErrNotInGraph is returned by Delete for an object the graph does not have.
