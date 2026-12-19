@@ -14,7 +14,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/forkcloser/go-xos"
+	"go.farcloser.world/xos"
 
 	"github.com/forkcloser/go-graphviz/cgraph"
 	"github.com/forkcloser/go-graphviz/internal/wasm"

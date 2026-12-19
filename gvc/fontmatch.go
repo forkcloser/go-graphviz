@@ -13,6 +13,7 @@ import (
 	"sync"
 	"unicode"
 
+	"go.farcloser.world/xos"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/gofont/gobold"
 	"golang.org/x/image/font/gofont/gobolditalic"
@@ -25,8 +26,6 @@ import (
 	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/font/sfnt"
 	"golang.org/x/image/math/fixed"
-
-	"github.com/forkcloser/go-xos"
 
 	"github.com/forkcloser/go-graphviz/internal/wasm"
 )

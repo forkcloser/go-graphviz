@@ -4,7 +4,7 @@ go 1.27.0
 
 require (
 	github.com/bufbuild/protocompile v0.14.1
-	github.com/forkcloser/go-xos v1.0.0-rc.1
+	go.farcloser.world/xos v1.0.0-rc.1.0.20261218041943-1ef59e0080c0
 	google.golang.org/protobuf v1.36.12
 )
 
