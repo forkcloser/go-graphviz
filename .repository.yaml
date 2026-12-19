@@ -1,0 +1,14 @@
+description: "Go bindings for Graphviz: layout and render DOT graphs with the real Graphviz compiled to WebAssembly and run on wazero, no C toolchain and no system Graphviz"
+topics:
+  - dot
+  - fork
+  - go
+  - golang
+  - graph-visualization
+  - graphviz
+  - png
+  - pure-go
+  - svg
+  - wasm
+  - wazero
+  - webassembly
