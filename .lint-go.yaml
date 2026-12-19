@@ -192,6 +192,9 @@ golangci:
               # call, and on Windows a file that can be renamed or removed
               # while it is open.
               - go.farcloser.world/xos
+              # Where the compiled-code cache is kept is what dirs names for
+              # an application's cache, on each platform.
+              - go.farcloser.world/filesystem
       # internal/wasm is this module's own binding, generated from bind.proto;
       # an error it returns is already the module's own, and cgraph and gvc
       # are the thin typed layer over it, as the root package is over them.
