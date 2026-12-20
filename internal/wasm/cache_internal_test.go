@@ -29,7 +29,7 @@ func TestLoadsOverACacheThatCannotBeUsed(t *testing.T) {
 		return
 	}
 
-	// Where os.UserCacheDir looks, on each platform.
+	// Where dirs looks for the cache directory, on each platform.
 	home := t.TempDir()
 	env := append(os.Environ(), cacheChild+"=1", "HOME="+home, "XDG_CACHE_HOME="+home, "LocalAppData="+home)
 

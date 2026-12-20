@@ -18,6 +18,7 @@ import (
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
+	"go.farcloser.world/filesystem/dirs"
 )
 
 var _ unsafe.Pointer
@@ -335,16 +336,20 @@ func WasmPtr(v wasmStruct) uint64 {
 	return v.getPtr()
 }
 
-// getCompilationCache is wazero's compiled-code cache in the user's own
-// cache directory, readable by that user alone: a cache wazero loads code
-// from must not be writable by anyone else. Without a usable directory the
-// module compiles on every start, which is slower and otherwise the same.
+// getCompilationCache is wazero's compiled-code cache in the directory dirs
+// names for go-graphviz's cache, readable by that user alone: a cache wazero
+// loads code from must not be writable by anyone else. Without a usable
+// directory the module compiles on every start, which is slower and
+// otherwise the same.
 func getCompilationCache() wazero.CompilationCache {
-	base, err := os.UserCacheDir()
+	app, err := dirs.For("go-graphviz")
 	if err != nil {
 		return nil
 	}
-	parent := filepath.Join(base, "go-graphviz")
+	parent, err := app.Cache()
+	if err != nil {
+		return nil
+	}
 	cacheDir := filepath.Join(parent, "wazero")
 	if err := os.MkdirAll(cacheDir, 0o700); err != nil {
 		return nil
