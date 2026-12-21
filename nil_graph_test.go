@@ -2,6 +2,7 @@ package graphviz_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -41,28 +42,7 @@ func TestNoGraphIsAnErrorNotAPanic(t *testing.T) {
 
 			file := filepath.Join(t.TempDir(), "out.svg")
 
-			calls := map[string]func() error{
-				"gvc Layout":     func() error { return c.Layout(ctx, graph, "dot") },
-				"gvc RenderData": func() error { return c.RenderData(ctx, graph, "svg", &out) },
-				"gvc RenderImage, png": func() error {
-					_, imageErr := c.RenderImage(ctx, graph, "png")
-
-					return imageErr
-				},
-				"gvc RenderImage, svg": func() error {
-					_, imageErr := c.RenderImage(ctx, graph, "svg")
-
-					return imageErr
-				},
-				"gvc RenderFilename": func() error { return c.RenderFilename(ctx, graph, "svg", file) },
-				"Render":             func() error { return g.Render(ctx, graph, graphviz.SVG, &out) },
-				"RenderImage": func() error {
-					_, imageErr := g.RenderImage(ctx, graph)
-
-					return imageErr
-				},
-				"RenderFilename": func() error { return g.RenderFilename(ctx, graph, graphviz.SVG, file) },
-			}
+			calls := layoutAndRendersOf(ctx, c, g, graph, &out, file)
 
 			for call, do := range calls {
 				if got := do(); !errors.Is(got, graphviz.ErrNotAnObject) {
@@ -95,5 +75,39 @@ func TestNoGraphIsAnErrorNotAPanic(t *testing.T) {
 	var out bytes.Buffer
 	if err := g.Render(ctx, graph, graphviz.SVG, &out); err != nil || out.Len() == 0 {
 		t.Errorf("a render after them: %d bytes, %v", out.Len(), err)
+	}
+}
+
+// layoutAndRendersOf is every call that lays a graph out or renders it, of
+// gvc and of this package, on graph: what each returns is asked by name.
+func layoutAndRendersOf(
+	ctx context.Context,
+	c *gvc.Context,
+	g *graphviz.Graphviz,
+	graph *cgraph.Graph,
+	out *bytes.Buffer,
+	file string,
+) map[string]func() error {
+	return map[string]func() error{
+		"gvc Layout":     func() error { return c.Layout(ctx, graph, "dot") },
+		"gvc RenderData": func() error { return c.RenderData(ctx, graph, "svg", out) },
+		"gvc RenderImage, png": func() error {
+			_, imageErr := c.RenderImage(ctx, graph, "png")
+
+			return imageErr
+		},
+		"gvc RenderImage, svg": func() error {
+			_, imageErr := c.RenderImage(ctx, graph, "svg")
+
+			return imageErr
+		},
+		"gvc RenderFilename": func() error { return c.RenderFilename(ctx, graph, "svg", file) },
+		"Render":             func() error { return g.Render(ctx, graph, graphviz.SVG, out) },
+		"RenderImage": func() error {
+			_, imageErr := g.RenderImage(ctx, graph)
+
+			return imageErr
+		},
+		"RenderFilename": func() error { return g.RenderFilename(ctx, graph, graphviz.SVG, file) },
 	}
 }

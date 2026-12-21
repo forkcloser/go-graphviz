@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"sync/atomic"
 )
 
 // layouts is the graphs that have a layout, each with its root, by their
@@ -237,4 +238,64 @@ func FreeLayout(ctx context.Context, graph *Graph) (int, error) {
 	}
 
 	return mod.toInt(res), nil
+}
+
+// life is what the handles of one root graph share: every handle read
+// through the root, or through one read through it, holds the same one.
+// When the root is closed its life is over, and no method of any of them
+// enters the module with what is then a freed address.
+//
+// A goroutine that closes a graph while another is using it is not
+// stopped by this: the other may have asked before the close.
+type life struct{ over atomic.Bool }
+
+// BeginLife gives a root graph, as it is opened or parsed, the life the
+// handles read through it share.
+func (v *Graph) BeginLife() {
+	if v != nil {
+		v.life = &life{}
+	}
+}
+
+// EndLife is for a root graph that was closed: no handle read through it
+// has an object any more.
+func (v *Graph) EndLife() {
+	if v != nil && v.life != nil {
+		v.life.over.Store(true)
+	}
+}
+
+// Forget is for a handle whose object was freed while its root lives on: a
+// subgraph closed, an object deleted. The handle has no object from then
+// on; another handle to the same object is not reached, and is the
+// caller's to drop.
+func (v *Graph) Forget() {
+	if v != nil {
+		v.ptr = 0
+	}
+}
+
+// Forget is Graph.Forget for a node.
+func (v *Node) Forget() {
+	if v != nil {
+		v.ptr = 0
+	}
+}
+
+// Forget is Graph.Forget for an edge.
+func (v *Edge) Forget() {
+	if v != nil {
+		v.ptr = 0
+	}
+}
+
+// IsRoot says whether graph is its own root. ctx is the context of the
+// caller's stay in the module.
+func IsRoot(ctx context.Context, graph *Graph) (bool, error) {
+	root, err := graph.getRoot(ctx)
+	if err != nil {
+		return false, err
+	}
+
+	return root.getPtr() == graph.getPtr(), nil
 }

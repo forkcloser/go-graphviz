@@ -336,6 +336,12 @@ func WasmPtr(v wasmStruct) uint64 {
 	return v.getPtr()
 }
 
+// Absent says that the handle has no object behind it: none was ever
+// there, or its graph is closed, or it was forgotten.
+func Absent(v wasmStruct) bool {
+	return v.absent()
+}
+
 // getCompilationCache is wazero's compiled-code cache in the directory dirs
 // names for go-graphviz's cache, readable by that user alone: a cache wazero
 // loads code from must not be writable by anyone else. Without a usable
@@ -915,7 +921,7 @@ func (m *WasmModule) toObjectWasmValue(_ context.Context, v wasmStruct) (uint64,
 func (m *WasmModule) toAnyWasmValue(_ context.Context, v any) (uint64, error) {
 	// An argument of any type is an object, which Graphviz reads without
 	// asking whether it is there.
-	if vv, ok := v.(wasmStruct); ok && vv.getPtr() != 0 {
+	if vv, ok := v.(wasmStruct); ok && !vv.absent() {
 		return vv.getPtr(), nil
 	}
 	return 0, ErrNoObject
@@ -928,6 +934,7 @@ func (m *WasmModule) toPtrWasmValue(ctx context.Context, _ any) (uint64, error) 
 
 type wasmStruct interface {
 	getPtr() uint64
+	absent() bool
 }
 
 type numberType interface {
@@ -1133,6 +1140,10 @@ type {{ $msgName }} struct {
 	// token is the module lock's token of the call this handle was handed
 	// out in, when that was a callback; nil for a handle made outside.
 	token *callToken
+	// life is the life of the root graph this handle was read through,
+	// which every handle read through it shares; nil for a handle read
+	// through none, which is taken to be there.
+	life *life
 }
 
 // callContext is ctx with the handle's token, when it has one: a call made
@@ -1150,6 +1161,20 @@ func (v *{{ $msgName }}) withToken(token *callToken) *{{ $msgName }} {
 		v.token = token
 	}
 	return v
+}
+
+// withLife hands the handle the life of the graph it was read through.
+func (v *{{ $msgName }}) withLife(l *life) *{{ $msgName }} {
+	if v != nil {
+		v.life = l
+	}
+	return v
+}
+
+// absent says that the handle has no object behind it: none was ever
+// there, or the graph it was read through is closed.
+func (v *{{ $msgName }}) absent() bool {
+	return v == nil || v.ptr == 0 || (v.life != nil && v.life.over.Load())
 }
 {{- if .HasConstructor }}
 func New{{ $msgName }}(ctx context.Context) (*{{ $msgName }}, error) {
@@ -1189,7 +1214,7 @@ func (v *{{ $msgName }}) Set{{ .GoName }}(ctx context.Context, arg {{ .Value.GoI
 	if mod.lookupFuncMap.{{ .Value.FuncName }} == nil {
 		return fmt.Errorf("%w: call Register_{{ .Value.FuncName }} first", ErrNotRegistered)
 	}
-	if v.getPtr() == 0 {
+	if v.absent() {
 		return ErrNoObject
 	}
 	mod.registerCallback(func() { mod.callbackFuncMap.{{ .Value.FuncName }}[arg.funcID] = arg.cb })
@@ -1198,7 +1223,7 @@ func (v *{{ $msgName }}) Set{{ .GoName }}(ctx context.Context, arg {{ .Value.GoI
 {{- else }}
 {{- if .HasSetter }}
 func (v *{{ $msgName }}) Set{{ .GoName }}(_arg {{ .Value.GoType }}) error {
-	if v.getPtr() == 0 {
+	if v.absent() {
 		return ErrNoObject
 	}
 	ctx := v.callContext(context.Background())
@@ -1226,7 +1251,7 @@ func (v *{{ $msgName }}) Get{{ .GoName }}() {{ .Value.GoType }} {
 
 func (v *{{ $msgName }}) get{{ .GoName }}(ctx context.Context) ({{ .Value.GoType }}, error) {
 	var zero {{ .Value.GoType }}
-	if v.getPtr() == 0 {
+	if v.absent() {
 		return zero, ErrNoObject
 	}
 	p, err := mod.getField(ctx, "{{ .WasmName }}", v.getPtr())
@@ -1234,7 +1259,7 @@ func (v *{{ $msgName }}) get{{ .GoName }}(ctx context.Context) ({{ .Value.GoType
 		return zero, err
 	}
 	{{- template "ToGoValue" . }}
-	{{- template "inheritToken" (map "Dst" .Dst "Value" .Value "Token" "v.token") }}
+	{{- template "inheritToken" (map "Dst" .Dst "Value" .Value "Token" "v.token" "Life" "v.life") }}
 	return {{ .Dst }}, nil
 }
 {{- end }}
@@ -1266,7 +1291,7 @@ func (v {{ $enumName }}) String() string {
 {{- if .Return }}
 func (v *{{ .Receiver }}) {{ .GoName }}(ctx context.Context, {{- range .Args -}}_arg{{- .Index }} {{ .Value.GoInterfaceType }}{{- if not .IsLastArg -}}, {{ end -}}{{- end -}}) ({{ .Return.Value.GoType }}, error) {
 	var zero {{ .Return.Value.GoType }}
-	if v.getPtr() == 0 {
+	if v.absent() {
 		return zero, ErrNoObject
 	}
 	ctx = v.callContext(ctx)
@@ -1303,12 +1328,12 @@ func (v *{{ .Receiver }}) {{ .GoName }}(ctx context.Context, {{- range .Args -}}
 	{{- end }}
 	{{- end }}
 	{{- template "ToGoValue" .Return }}
-	{{- template "inheritToken" (map "Dst" .Return.Dst "Value" .Return.Value "Token" "v.token") }}
+	{{- template "inheritToken" (map "Dst" .Return.Dst "Value" .Return.Value "Token" "v.token" "Life" "v.life") }}
 	return {{ .Return.Dst }}, nil
 }
 {{- else }}
 func (v *{{ .Receiver }}) {{ .GoName }}(ctx context.Context, {{- range .Args -}}_arg{{- .Index }} {{ .Value.GoInterfaceType }}{{- if not .IsLastArg -}}, {{ end -}}{{- end -}}) error {
-	if v.getPtr() == 0 {
+	if v.absent() {
 		return ErrNoObject
 	}
 	ctx = v.callContext(ctx)
@@ -1462,10 +1487,10 @@ if err != nil {
 {{- if .Value.IsStruct }}
 {{- if .Value.IsSlice }}
 	for _, e := range {{ .Dst }} {
-		e.withToken({{ .Token }})
+		e.withToken({{ .Token }}){{ if .Life }}.withLife({{ .Life }}){{ end }}
 	}
 {{- else }}
-	{{ .Dst }}.withToken({{ .Token }})
+	{{ .Dst }}.withToken({{ .Token }}){{ if .Life }}.withLife({{ .Life }}){{ end }}
 {{- end }}
 {{- end }}
 {{- end }}
