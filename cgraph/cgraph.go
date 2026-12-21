@@ -12,7 +12,6 @@ import (
 	"errors"
 	"fmt"
 	"iter"
-	"strconv"
 	"strings"
 
 	"go.farcloser.world/xos"
@@ -205,12 +204,39 @@ func (g *Graph) NodeByName(name string) (*Node, error) {
 	return toNode(res), nil
 }
 
-// CreateNodeByID is CreateNodeByName for a node known by its ID.
-func (g *Graph) CreateNodeByID(id ID) (*Node, error) {
-	self := g.wasm
+// CreateSubNodeByID is CreateSubNode for a node known by its ID: it returns
+// the node of that ID as a node of the subgraph, which takes it in from its
+// root when it does not have it, and nil when the root has no such node.
+// Graphviz makes no node by ID. While a graph of its root has a layout no
+// node is taken in: the error is ErrLaidOut.
+func (g *Graph) CreateSubNodeByID(id ID) (*Node, error) {
+	self, want := g.wasm, uint64(id)
 
-	res, err := findOrCreate(self, func(ctx context.Context, create int) (*wasm.Node, error) {
-		return self.IdNode(ctx, uint64(id), create)
+	var res *wasm.Node
+
+	err := wasm.Exclusive(context.Background(), func(ctx context.Context) error {
+		var err error
+
+		res, err = foundOrCreated(ctx, self, func(ctx context.Context, create int) (*wasm.Node, error) {
+			return self.IdNode(ctx, want, create)
+		})
+		if !errors.Is(err, ErrLaidOut) {
+			return err
+		}
+
+		// The layout refused what the subgraph does not have: with no such
+		// node in the root either, there was nothing to take in.
+		root, err := wasm.Root(ctx, self)
+		if err != nil {
+			return err
+		}
+
+		known, err := root.IdNode(ctx, want, 0)
+		if err != nil || known == nil {
+			return err
+		}
+
+		return ErrLaidOut
 	})
 	if err != nil {
 		return nil, err
@@ -219,6 +245,8 @@ func (g *Graph) CreateNodeByID(id ID) (*Node, error) {
 	return toNode(res), nil
 }
 
+// NodeByID returns the node of the graph that has that ID, the one its ID
+// method returns, and nil when the graph has none.
 func (g *Graph) NodeByID(id ID) (*Node, error) {
 	res, err := g.wasm.IdNode(context.Background(), uint64(id), 0)
 	if err != nil {
@@ -314,20 +342,8 @@ func (g *Graph) EdgeByName(name string, start, end *Node) (*Edge, error) {
 	return toEdge(res), nil
 }
 
-// CreateEdgeByID is CreateEdgeByName for an edge known by its ID.
-func (g *Graph) CreateEdgeByID(id ID, start, end *Node) (*Edge, error) {
-	self, tail, head := g.wasm, start.getWasm(), end.getWasm()
-
-	res, err := findOrCreate(self, func(ctx context.Context, create int) (*wasm.Edge, error) {
-		return self.IdEdge(ctx, tail, head, uint64(id), create)
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	return toEdge(res), nil
-}
-
+// EdgeByID returns the edge of the graph between the two nodes that has
+// that ID, the one its ID method returns, and nil when the graph has none.
 func (g *Graph) EdgeByID(id ID, start, end *Node) (*Edge, error) {
 	res, err := g.wasm.IdEdge(context.Background(), start.getWasm(), end.getWasm(), uint64(id), 0)
 	if err != nil {
@@ -437,6 +453,12 @@ func (g *Graph) Contains(obj any) (bool, error) {
 
 func (g *Graph) Name() (string, error) {
 	return wasm.GraphNameOf(context.Background(), g.wasm)
+}
+
+// ID returns the ID Graphviz gave the graph, which SubGraphByID of the graph
+// it is a subgraph of finds it by.
+func (g *Graph) ID() (ID, error) {
+	return objectID(g.wasm)
 }
 
 // Delete takes obj out of the graph: a node with its edges, an edge, or a
@@ -636,31 +658,9 @@ func (g *Graph) SubGraphByName(name string) (*Graph, error) {
 	return toGraph(res), nil
 }
 
-// CreateSubGraphByID returns the subgraph with the given ID, creating it when
-// it does not exist. Graphviz 13 made agidsubg a pure lookup, so creation
-// goes through agsubg under the ID's decimal name; the subgraph's ID is then
-// allocated by the graph's ID discipline, not forced to id.
-//
-// While a graph of its root has a layout no subgraph is made: the error is
-// ErrLaidOut.
-func (g *Graph) CreateSubGraphByID(graphID ID) (*Graph, error) {
-	self := g.wasm
-
-	res, err := findOrCreate(self, func(ctx context.Context, create int) (*wasm.Graph, error) {
-		found, err := self.IdSubGraph(ctx, uint64(graphID))
-		if err != nil || found != nil || create == 0 {
-			return found, err
-		}
-
-		return self.SubGraph(ctx, strconv.FormatUint(uint64(graphID), 10), 1)
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	return toGraph(res), nil
-}
-
+// SubGraphByID returns the subgraph of the graph that has that ID, the one
+// its ID method returns, and nil when the graph has none. Graphviz makes no
+// subgraph by ID: CreateSubGraphByName makes one.
 func (g *Graph) SubGraphByID(id ID) (*Graph, error) {
 	res, err := g.wasm.IdSubGraph(context.Background(), uint64(id))
 	if err != nil {
@@ -772,6 +772,12 @@ func (n *Node) Name() (string, error) {
 	return wasm.GraphNameOf(context.Background(), n.wasm)
 }
 
+// ID returns the ID Graphviz gave the node, which NodeByID finds it by. It
+// is the node's in every graph of its root.
+func (n *Node) ID() (ID, error) {
+	return objectID(n.wasm)
+}
+
 func (n *Node) CopyAttr(t *Node) error {
 	self, other := n.wasm, t.getWasm()
 
@@ -879,6 +885,12 @@ func (e *Edge) Tail() (*Node, error) {
 
 func (e *Edge) Name() (string, error) {
 	return wasm.GraphNameOf(context.Background(), e.wasm)
+}
+
+// ID returns the ID Graphviz gave the edge, which EdgeByID finds it by,
+// between its two nodes.
+func (e *Edge) ID() (ID, error) {
+	return objectID(e.wasm)
 }
 
 func (e *Edge) CopyAttr(t *Edge) error {
@@ -997,7 +1009,16 @@ func (s *Symbol) getWasm() *wasm.Sym {
 	return s.wasm
 }
 
+// ID is what Graphviz tells an object from the others of its kind by, in a
+// root graph and its subgraphs: what the ID method of a graph, a node or an
+// edge returns. It is Graphviz's to choose.
 type ID uint64
+
+func objectID(object any) (ID, error) {
+	id, err := wasm.ObjectID(context.Background(), object)
+
+	return ID(id), err
+}
 
 // ParseBytes reads the first graph of the DOT text given, and nothing of
 // what follows it: a text may hold several graphs, which ParseAll reads in
@@ -1297,9 +1318,7 @@ var ErrInProgress = wasm.ErrInProgress
 // (gvc.Context.FreeLayout), and made again after the change.
 var ErrLaidOut = errors.New("the graph has a layout")
 
-// findOrCreate returns what find makes when told to create. While a graph of
-// graph's root has a layout it tells find not to, and returns what graph
-// already has, or ErrLaidOut when it has none.
+// findOrCreate is foundOrCreated in a stay of its own in the module.
 func findOrCreate[T any](
 	graph *wasm.Graph,
 	find func(ctx context.Context, create int) (*T, error),
@@ -1307,23 +1326,39 @@ func findOrCreate[T any](
 	var res *T
 
 	err := wasm.Exclusive(context.Background(), func(ctx context.Context) error {
-		laidOut, err := wasm.LaidOut(ctx, graph)
-		if err != nil {
-			return err
-		}
+		var err error
 
-		create := 1
-		if laidOut {
-			create = 0
-		}
-
-		res, err = find(ctx, create)
-		if err == nil && res == nil && create == 0 {
-			return ErrLaidOut
-		}
+		res, err = foundOrCreated(ctx, graph, find)
 
 		return err
 	})
+
+	return res, err
+}
+
+// foundOrCreated returns what find makes when told to create. While a graph
+// of graph's root has a layout it tells find not to, and returns what graph
+// already has, or ErrLaidOut when it has none. ctx is the context of the
+// caller's stay in the module.
+func foundOrCreated[T any](
+	ctx context.Context,
+	graph *wasm.Graph,
+	find func(ctx context.Context, create int) (*T, error),
+) (*T, error) {
+	laidOut, err := wasm.LaidOut(ctx, graph)
+	if err != nil {
+		return nil, err
+	}
+
+	create := 1
+	if laidOut {
+		create = 0
+	}
+
+	res, err := find(ctx, create)
+	if err == nil && res == nil && create == 0 {
+		return nil, ErrLaidOut
+	}
 
 	return res, err
 }

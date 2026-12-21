@@ -12703,6 +12703,20 @@ func GetContextWithPlugins(ctx context.Context, _arg0 []*SymList, _arg1 int) (*C
 	return ret, nil
 }
 
+func ObjectID(ctx context.Context, _arg0 any) (uint64, error) {
+	var zero uint64
+	arg0, err := mod.toAnyWasmValue(ctx, _arg0)
+	if err != nil {
+		return zero, err
+	}
+	p, err := mod.callWithRet(ctx, "objectID", arg0)
+	if err != nil {
+		return zero, err
+	}
+	ret := mod.toUint64(p)
+	return ret, nil
+}
+
 func FreePluginList(ctx context.Context, _arg0 *SymList) error {
 	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
 	if err != nil {

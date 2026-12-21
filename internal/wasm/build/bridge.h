@@ -41,6 +41,10 @@ char *bridge_version(void);
 // names, empty when it finds none.
 char *bridge_image_file(const char *name);
 
+// bridge_object_id is the ID of a graph, a node or an edge: AGID, which is a
+// macro.
+uint64_t bridge_object_id(void *obj);
+
 // bridge_render_data is gvRenderData, and leaves no job on the context when
 // the render failed.
 int bridge_render_data(GVC_t *gvc, graph_t *g, const char *format,

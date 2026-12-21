@@ -3766,6 +3766,17 @@ void wasm_bridge_getContextWithPlugins(GoSlice * _arg0, int _arg1, void ** _arg2
   *_arg2 = v;
 }
 
+WASM_EXPORT(wasm_bridge_objectID)
+void wasm_bridge_objectID(void * _arg0, unsigned long long int* _arg1) {
+  void * arg0;
+  arg0 = (void *)_arg0;
+  unsigned long long int ret = bridge_object_id(
+    arg0
+  );
+  unsigned long long int v = (unsigned long long int)ret;
+  *_arg1 = v;
+}
+
 WASM_EXPORT(wasm_bridge_freePluginList)
 void wasm_bridge_freePluginList(void * _arg0) {
   lt_symlist_t * arg0;

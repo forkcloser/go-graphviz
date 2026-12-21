@@ -1836,6 +1836,14 @@ option (nori.file).export = {
       pointer: 1
     }
   }
+  // objectID is the ID of a graph, a node or an edge: AGID, a macro
+  // (patch.c).
+  func {
+    name: "objectID"
+    alias: "bridge_object_id"
+    args { kind: VOIDPTR }
+    return { kind: UINT64 }
+  }
   // freePluginList frees the symbol a context's own plugins were listed
   // under, with its library, name and API array (patch.c).
   func {
