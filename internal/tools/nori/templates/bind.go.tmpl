@@ -913,11 +913,12 @@ func (m *WasmModule) toObjectWasmValue(_ context.Context, v wasmStruct) (uint64,
 }
 
 func (m *WasmModule) toAnyWasmValue(_ context.Context, v any) (uint64, error) {
-	switch vv := v.(type) {
-	case wasmStruct:
+	// An argument of any type is an object, which Graphviz reads without
+	// asking whether it is there.
+	if vv, ok := v.(wasmStruct); ok && vv.getPtr() != 0 {
 		return vv.getPtr(), nil
 	}
-	return 0, nil
+	return 0, ErrNoObject
 }
 
 func (m *WasmModule) toPtrWasmValue(ctx context.Context, _ any) (uint64, error) {
@@ -1188,12 +1189,18 @@ func (v *{{ $msgName }}) Set{{ .GoName }}(ctx context.Context, arg {{ .Value.GoI
 	if mod.lookupFuncMap.{{ .Value.FuncName }} == nil {
 		return fmt.Errorf("%w: call Register_{{ .Value.FuncName }} first", ErrNotRegistered)
 	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	mod.registerCallback(func() { mod.callbackFuncMap.{{ .Value.FuncName }}[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "{{ .WasmName }}", v.getPtr())
 }
 {{- else }}
 {{- if .HasSetter }}
 func (v *{{ $msgName }}) Set{{ .GoName }}(_arg {{ .Value.GoType }}) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := {{ .Value.WasmTypeConverter }}(ctx, _arg)
 	if err != nil {
@@ -1219,6 +1226,9 @@ func (v *{{ $msgName }}) Get{{ .GoName }}() {{ .Value.GoType }} {
 
 func (v *{{ $msgName }}) get{{ .GoName }}(ctx context.Context) ({{ .Value.GoType }}, error) {
 	var zero {{ .Value.GoType }}
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "{{ .WasmName }}", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -1256,6 +1266,9 @@ func (v {{ $enumName }}) String() string {
 {{- if .Return }}
 func (v *{{ .Receiver }}) {{ .GoName }}(ctx context.Context, {{- range .Args -}}_arg{{- .Index }} {{ .Value.GoInterfaceType }}{{- if not .IsLastArg -}}, {{ end -}}{{- end -}}) ({{ .Return.Value.GoType }}, error) {
 	var zero {{ .Return.Value.GoType }}
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	{{- range .Args }}
 	{{- if .Value.IsFunction }}
@@ -1295,6 +1308,9 @@ func (v *{{ .Receiver }}) {{ .GoName }}(ctx context.Context, {{- range .Args -}}
 }
 {{- else }}
 func (v *{{ .Receiver }}) {{ .GoName }}(ctx context.Context, {{- range .Args -}}_arg{{- .Index }} {{ .Value.GoInterfaceType }}{{- if not .IsLastArg -}}, {{ end -}}{{- end -}}) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	{{- range .Args }}
 	{{- if .Value.IsFunction }}

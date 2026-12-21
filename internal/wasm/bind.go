@@ -3239,11 +3239,12 @@ func (m *WasmModule) toObjectWasmValue(_ context.Context, v wasmStruct) (uint64,
 }
 
 func (m *WasmModule) toAnyWasmValue(_ context.Context, v any) (uint64, error) {
-	switch vv := v.(type) {
-	case wasmStruct:
+	// An argument of any type is an object, which Graphviz reads without
+	// asking whether it is there.
+	if vv, ok := v.(wasmStruct); ok && vv.getPtr() != 0 {
 		return vv.getPtr(), nil
 	}
-	return 0, nil
+	return 0, ErrNoObject
 }
 
 func (m *WasmModule) toPtrWasmValue(ctx context.Context, _ any) (uint64, error) {
@@ -3501,6 +3502,9 @@ func newRecordSlice(v []uint64) []*Record {
 	return ret
 }
 func (v *Record) SetName(_arg string) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toStringWasmValue(ctx, _arg)
 	if err != nil {
@@ -3519,6 +3523,9 @@ func (v *Record) GetName() string {
 
 func (v *Record) getName(ctx context.Context) (string, error) {
 	var zero string
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Record_name", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -3583,6 +3590,9 @@ func newTagSlice(v []uint64) []*Tag {
 	return ret
 }
 func (v *Tag) SetId(_arg uint64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toUint64WasmValue(ctx, _arg)
 	if err != nil {
@@ -3601,6 +3611,9 @@ func (v *Tag) GetId() uint64 {
 
 func (v *Tag) getId(ctx context.Context) (uint64, error) {
 	var zero uint64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Tag_id", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -3715,6 +3728,9 @@ func newNodeSlice(v []uint64) []*Node {
 	return ret
 }
 func (v *Node) SetRoot(_arg *Graph) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectWasmValue(ctx, _arg)
 	if err != nil {
@@ -3733,6 +3749,9 @@ func (v *Node) GetRoot() *Graph {
 
 func (v *Node) getRoot(ctx context.Context) (*Graph, error) {
 	var zero *Graph
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Node_root", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -3848,6 +3867,9 @@ func newGraphDescriptorSlice(v []uint64) []*GraphDescriptor {
 	return ret
 }
 func (v *GraphDescriptor) SetDirected(_arg uint32) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toUint32WasmValue(ctx, _arg)
 	if err != nil {
@@ -3866,6 +3888,9 @@ func (v *GraphDescriptor) GetDirected() uint32 {
 
 func (v *GraphDescriptor) getDirected(ctx context.Context) (uint32, error) {
 	var zero uint32
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "GraphDescriptor_directed", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -3875,6 +3900,9 @@ func (v *GraphDescriptor) getDirected(ctx context.Context) (uint32, error) {
 }
 
 func (v *GraphDescriptor) SetStrict(_arg uint32) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toUint32WasmValue(ctx, _arg)
 	if err != nil {
@@ -3893,6 +3921,9 @@ func (v *GraphDescriptor) GetStrict() uint32 {
 
 func (v *GraphDescriptor) getStrict(ctx context.Context) (uint32, error) {
 	var zero uint32
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "GraphDescriptor_strict", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -3902,6 +3933,9 @@ func (v *GraphDescriptor) getStrict(ctx context.Context) (uint32, error) {
 }
 
 func (v *GraphDescriptor) SetMaingraph(_arg uint32) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toUint32WasmValue(ctx, _arg)
 	if err != nil {
@@ -3920,6 +3954,9 @@ func (v *GraphDescriptor) GetMaingraph() uint32 {
 
 func (v *GraphDescriptor) getMaingraph(ctx context.Context) (uint32, error) {
 	var zero uint32
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "GraphDescriptor_maingraph", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -4079,6 +4116,9 @@ func newClientDisciplineSlice(v []uint64) []*ClientDiscipline {
 	return ret
 }
 func (v *ClientDiscipline) SetId(_arg *IDAllocator) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectWasmValue(ctx, _arg)
 	if err != nil {
@@ -4097,6 +4137,9 @@ func (v *ClientDiscipline) GetId() *IDAllocator {
 
 func (v *ClientDiscipline) getId(ctx context.Context) (*IDAllocator, error) {
 	var zero *IDAllocator
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "ClientDiscipline_id", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -4159,6 +4202,9 @@ func newGraphSlice(v []uint64) []*Graph {
 	return ret
 }
 func (v *Graph) SetParent(_arg *Graph) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectWasmValue(ctx, _arg)
 	if err != nil {
@@ -4177,6 +4223,9 @@ func (v *Graph) GetParent() *Graph {
 
 func (v *Graph) getParent(ctx context.Context) (*Graph, error) {
 	var zero *Graph
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Graph_parent", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -4187,6 +4236,9 @@ func (v *Graph) getParent(ctx context.Context) (*Graph, error) {
 }
 
 func (v *Graph) SetRoot(_arg *Graph) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectWasmValue(ctx, _arg)
 	if err != nil {
@@ -4205,6 +4257,9 @@ func (v *Graph) GetRoot() *Graph {
 
 func (v *Graph) getRoot(ctx context.Context) (*Graph, error) {
 	var zero *Graph
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Graph_root", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -4267,6 +4322,9 @@ func newAttrSlice(v []uint64) []*Attr {
 	return ret
 }
 func (v *Attr) SetH(_arg *Record) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectWasmValue(ctx, _arg)
 	if err != nil {
@@ -4285,6 +4343,9 @@ func (v *Attr) GetH() *Record {
 
 func (v *Attr) getH(ctx context.Context) (*Record, error) {
 	var zero *Record
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Attr_h", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -4304,6 +4365,9 @@ func (v *Attr) GetStr() []string {
 
 func (v *Attr) getStr(ctx context.Context) ([]string, error) {
 	var zero []string
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Attr_str", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -4372,6 +4436,9 @@ func newSymSlice(v []uint64) []*Sym {
 	return ret
 }
 func (v *Sym) SetName(_arg string) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toStringWasmValue(ctx, _arg)
 	if err != nil {
@@ -4390,6 +4457,9 @@ func (v *Sym) GetName() string {
 
 func (v *Sym) getName(ctx context.Context) (string, error) {
 	var zero string
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Sym_name", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -4402,6 +4472,9 @@ func (v *Sym) getName(ctx context.Context) (string, error) {
 }
 
 func (v *Sym) SetDefval(_arg string) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toStringWasmValue(ctx, _arg)
 	if err != nil {
@@ -4420,6 +4493,9 @@ func (v *Sym) GetDefval() string {
 
 func (v *Sym) getDefval(ctx context.Context) (string, error) {
 	var zero string
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Sym_defval", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -4432,6 +4508,9 @@ func (v *Sym) getDefval(ctx context.Context) (string, error) {
 }
 
 func (v *Sym) SetId(_arg int32) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toInt32WasmValue(ctx, _arg)
 	if err != nil {
@@ -4450,6 +4529,9 @@ func (v *Sym) GetId() int32 {
 
 func (v *Sym) getId(ctx context.Context) (int32, error) {
 	var zero int32
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Sym_id", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -4459,6 +4541,9 @@ func (v *Sym) getId(ctx context.Context) (int32, error) {
 }
 
 func (v *Sym) SetKind(_arg uint32) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toUint32WasmValue(ctx, _arg)
 	if err != nil {
@@ -4477,6 +4562,9 @@ func (v *Sym) GetKind() uint32 {
 
 func (v *Sym) getKind(ctx context.Context) (uint32, error) {
 	var zero uint32
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Sym_kind", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -4538,6 +4626,9 @@ func newDictMethodSlice(v []uint64) []*DictMethod {
 	return ret
 }
 func (v *DictMethod) SetType(_arg int64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toInt64WasmValue(ctx, _arg)
 	if err != nil {
@@ -4556,6 +4647,9 @@ func (v *DictMethod) GetType() int64 {
 
 func (v *DictMethod) getType(ctx context.Context) (int64, error) {
 	var zero int64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "DictMethod_type", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -4617,6 +4711,9 @@ func newDictDataSlice(v []uint64) []*DictData {
 	return ret
 }
 func (v *DictData) SetType(_arg int64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toInt64WasmValue(ctx, _arg)
 	if err != nil {
@@ -4635,6 +4732,9 @@ func (v *DictData) GetType() int64 {
 
 func (v *DictData) getType(ctx context.Context) (int64, error) {
 	var zero int64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "DictData_type", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -4644,6 +4744,9 @@ func (v *DictData) getType(ctx context.Context) (int64, error) {
 }
 
 func (v *DictData) SetSize(_arg int64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toInt64WasmValue(ctx, _arg)
 	if err != nil {
@@ -4662,6 +4765,9 @@ func (v *DictData) GetSize() int64 {
 
 func (v *DictData) getSize(ctx context.Context) (int64, error) {
 	var zero int64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "DictData_size", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -4723,6 +4829,9 @@ func newDictSlice(v []uint64) []*Dict {
 	return ret
 }
 func (v *Dict) SetData(_arg *DictData) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectWasmValue(ctx, _arg)
 	if err != nil {
@@ -4741,6 +4850,9 @@ func (v *Dict) GetData() *DictData {
 
 func (v *Dict) getData(ctx context.Context) (*DictData, error) {
 	var zero *DictData
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Dict_data", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -4901,6 +5013,9 @@ func newContextSlice(v []uint64) []*Context {
 	return ret
 }
 func (v *Context) SetApis(_arg []*PluginAvailable) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectArrayWasmValue(ctx, _arg)
 	if err != nil {
@@ -4922,6 +5037,9 @@ func (v *Context) GetApis() []*PluginAvailable {
 
 func (v *Context) getApis(ctx context.Context) ([]*PluginAvailable, error) {
 	var zero []*PluginAvailable
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Context_apis", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -4938,6 +5056,9 @@ func (v *Context) getApis(ctx context.Context) ([]*PluginAvailable, error) {
 }
 
 func (v *Context) SetApi(_arg []*PluginAvailable) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectArrayWasmValue(ctx, _arg)
 	if err != nil {
@@ -4959,6 +5080,9 @@ func (v *Context) GetApi() []*PluginAvailable {
 
 func (v *Context) getApi(ctx context.Context) ([]*PluginAvailable, error) {
 	var zero []*PluginAvailable
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Context_api", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -5027,6 +5151,9 @@ func newPluginAvailableSlice(v []uint64) []*PluginAvailable {
 	return ret
 }
 func (v *PluginAvailable) SetQuality(_arg int64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toInt64WasmValue(ctx, _arg)
 	if err != nil {
@@ -5045,6 +5172,9 @@ func (v *PluginAvailable) GetQuality() int64 {
 
 func (v *PluginAvailable) getQuality(ctx context.Context) (int64, error) {
 	var zero int64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "PluginAvailable_quality", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -5054,6 +5184,9 @@ func (v *PluginAvailable) getQuality(ctx context.Context) (int64, error) {
 }
 
 func (v *PluginAvailable) SetPackage(_arg *PluginPackage) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectWasmValue(ctx, _arg)
 	if err != nil {
@@ -5072,6 +5205,9 @@ func (v *PluginAvailable) GetPackage() *PluginPackage {
 
 func (v *PluginAvailable) getPackage(ctx context.Context) (*PluginPackage, error) {
 	var zero *PluginPackage
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "PluginAvailable_package", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -5082,6 +5218,9 @@ func (v *PluginAvailable) getPackage(ctx context.Context) (*PluginPackage, error
 }
 
 func (v *PluginAvailable) SetTypeptr(_arg *PluginInstalled) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectWasmValue(ctx, _arg)
 	if err != nil {
@@ -5100,6 +5239,9 @@ func (v *PluginAvailable) GetTypeptr() *PluginInstalled {
 
 func (v *PluginAvailable) getTypeptr(ctx context.Context) (*PluginInstalled, error) {
 	var zero *PluginInstalled
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "PluginAvailable_typeptr", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -5162,6 +5304,9 @@ func newPluginPackageSlice(v []uint64) []*PluginPackage {
 	return ret
 }
 func (v *PluginPackage) SetName(_arg string) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toStringWasmValue(ctx, _arg)
 	if err != nil {
@@ -5180,6 +5325,9 @@ func (v *PluginPackage) GetName() string {
 
 func (v *PluginPackage) getName(ctx context.Context) (string, error) {
 	var zero string
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "PluginPackage_name", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -5244,6 +5392,9 @@ func newSymListSlice(v []uint64) []*SymList {
 	return ret
 }
 func (v *SymList) SetName(_arg string) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toStringWasmValue(ctx, _arg)
 	if err != nil {
@@ -5262,6 +5413,9 @@ func (v *SymList) GetName() string {
 
 func (v *SymList) getName(ctx context.Context) (string, error) {
 	var zero string
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "SymList_name", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -5274,6 +5428,9 @@ func (v *SymList) getName(ctx context.Context) (string, error) {
 }
 
 func (v *SymList) SetAddress(_arg *PluginLibrary) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectWasmValue(ctx, _arg)
 	if err != nil {
@@ -5292,6 +5449,9 @@ func (v *SymList) GetAddress() *PluginLibrary {
 
 func (v *SymList) getAddress(ctx context.Context) (*PluginLibrary, error) {
 	var zero *PluginLibrary
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "SymList_address", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -5354,6 +5514,9 @@ func newUserShapeSlice(v []uint64) []*UserShape {
 	return ret
 }
 func (v *UserShape) SetName(_arg string) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toStringWasmValue(ctx, _arg)
 	if err != nil {
@@ -5372,6 +5535,9 @@ func (v *UserShape) GetName() string {
 
 func (v *UserShape) getName(ctx context.Context) (string, error) {
 	var zero string
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "UserShape_name", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -5384,6 +5550,9 @@ func (v *UserShape) getName(ctx context.Context) (string, error) {
 }
 
 func (v *UserShape) SetMacroId(_arg int64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toInt64WasmValue(ctx, _arg)
 	if err != nil {
@@ -5402,6 +5571,9 @@ func (v *UserShape) GetMacroId() int64 {
 
 func (v *UserShape) getMacroId(ctx context.Context) (int64, error) {
 	var zero int64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "UserShape_macro_id", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -5411,6 +5583,9 @@ func (v *UserShape) getMacroId(ctx context.Context) (int64, error) {
 }
 
 func (v *UserShape) SetMustInline(_arg bool) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toBoolWasmValue(ctx, _arg)
 	if err != nil {
@@ -5429,6 +5604,9 @@ func (v *UserShape) GetMustInline() bool {
 
 func (v *UserShape) getMustInline(ctx context.Context) (bool, error) {
 	var zero bool
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "UserShape_must_inline", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -5438,6 +5616,9 @@ func (v *UserShape) getMustInline(ctx context.Context) (bool, error) {
 }
 
 func (v *UserShape) SetNocache(_arg bool) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toBoolWasmValue(ctx, _arg)
 	if err != nil {
@@ -5456,6 +5637,9 @@ func (v *UserShape) GetNocache() bool {
 
 func (v *UserShape) getNocache(ctx context.Context) (bool, error) {
 	var zero bool
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "UserShape_nocache", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -5465,6 +5649,9 @@ func (v *UserShape) getNocache(ctx context.Context) (bool, error) {
 }
 
 func (v *UserShape) SetType(_arg ImageType) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toIntWasmValue(ctx, _arg)
 	if err != nil {
@@ -5483,6 +5670,9 @@ func (v *UserShape) GetType() ImageType {
 
 func (v *UserShape) getType(ctx context.Context) (ImageType, error) {
 	var zero ImageType
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "UserShape_type", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -5492,6 +5682,9 @@ func (v *UserShape) getType(ctx context.Context) (ImageType, error) {
 }
 
 func (v *UserShape) SetStringtype(_arg string) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toStringWasmValue(ctx, _arg)
 	if err != nil {
@@ -5510,6 +5703,9 @@ func (v *UserShape) GetStringtype() string {
 
 func (v *UserShape) getStringtype(ctx context.Context) (string, error) {
 	var zero string
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "UserShape_stringtype", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -5522,6 +5718,9 @@ func (v *UserShape) getStringtype(ctx context.Context) (string, error) {
 }
 
 func (v *UserShape) SetX(_arg int64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toInt64WasmValue(ctx, _arg)
 	if err != nil {
@@ -5540,6 +5739,9 @@ func (v *UserShape) GetX() int64 {
 
 func (v *UserShape) getX(ctx context.Context) (int64, error) {
 	var zero int64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "UserShape_x", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -5549,6 +5751,9 @@ func (v *UserShape) getX(ctx context.Context) (int64, error) {
 }
 
 func (v *UserShape) SetY(_arg int64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toInt64WasmValue(ctx, _arg)
 	if err != nil {
@@ -5567,6 +5772,9 @@ func (v *UserShape) GetY() int64 {
 
 func (v *UserShape) getY(ctx context.Context) (int64, error) {
 	var zero int64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "UserShape_y", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -5576,6 +5784,9 @@ func (v *UserShape) getY(ctx context.Context) (int64, error) {
 }
 
 func (v *UserShape) SetW(_arg int64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toInt64WasmValue(ctx, _arg)
 	if err != nil {
@@ -5594,6 +5805,9 @@ func (v *UserShape) GetW() int64 {
 
 func (v *UserShape) getW(ctx context.Context) (int64, error) {
 	var zero int64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "UserShape_w", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -5603,6 +5817,9 @@ func (v *UserShape) getW(ctx context.Context) (int64, error) {
 }
 
 func (v *UserShape) SetH(_arg int64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toInt64WasmValue(ctx, _arg)
 	if err != nil {
@@ -5621,6 +5838,9 @@ func (v *UserShape) GetH() int64 {
 
 func (v *UserShape) getH(ctx context.Context) (int64, error) {
 	var zero int64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "UserShape_h", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -5630,6 +5850,9 @@ func (v *UserShape) getH(ctx context.Context) (int64, error) {
 }
 
 func (v *UserShape) SetDpi(_arg int64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toInt64WasmValue(ctx, _arg)
 	if err != nil {
@@ -5648,6 +5871,9 @@ func (v *UserShape) GetDpi() int64 {
 
 func (v *UserShape) getDpi(ctx context.Context) (int64, error) {
 	var zero int64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "UserShape_dpi", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -5657,6 +5883,9 @@ func (v *UserShape) getDpi(ctx context.Context) (int64, error) {
 }
 
 func (v *UserShape) SetData(_arg any) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toAnyWasmValue(ctx, _arg)
 	if err != nil {
@@ -5675,6 +5904,9 @@ func (v *UserShape) GetData() any {
 
 func (v *UserShape) getData(ctx context.Context) (any, error) {
 	var zero any
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "UserShape_data", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -5684,6 +5916,9 @@ func (v *UserShape) getData(ctx context.Context) (any, error) {
 }
 
 func (v *UserShape) SetDatasize(_arg uint64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toUint64WasmValue(ctx, _arg)
 	if err != nil {
@@ -5702,6 +5937,9 @@ func (v *UserShape) GetDatasize() uint64 {
 
 func (v *UserShape) getDatasize(ctx context.Context) (uint64, error) {
 	var zero uint64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "UserShape_datasize", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -5763,6 +6001,9 @@ func newObjectStateSlice(v []uint64) []*ObjectState {
 	return ret
 }
 func (v *ObjectState) SetParent(_arg *ObjectState) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectWasmValue(ctx, _arg)
 	if err != nil {
@@ -5781,6 +6022,9 @@ func (v *ObjectState) GetParent() *ObjectState {
 
 func (v *ObjectState) getParent(ctx context.Context) (*ObjectState, error) {
 	var zero *ObjectState
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "ObjectState_parent", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -5791,6 +6035,9 @@ func (v *ObjectState) getParent(ctx context.Context) (*ObjectState, error) {
 }
 
 func (v *ObjectState) SetType(_arg ObjectType) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toIntWasmValue(ctx, _arg)
 	if err != nil {
@@ -5809,6 +6056,9 @@ func (v *ObjectState) GetType() ObjectType {
 
 func (v *ObjectState) getType(ctx context.Context) (ObjectType, error) {
 	var zero ObjectType
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "ObjectState_type", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -5818,6 +6068,9 @@ func (v *ObjectState) getType(ctx context.Context) (ObjectType, error) {
 }
 
 func (v *ObjectState) SetG(_arg *Graph) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectWasmValue(ctx, _arg)
 	if err != nil {
@@ -5836,6 +6089,9 @@ func (v *ObjectState) GetG() *Graph {
 
 func (v *ObjectState) getG(ctx context.Context) (*Graph, error) {
 	var zero *Graph
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "ObjectState_g", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -5846,6 +6102,9 @@ func (v *ObjectState) getG(ctx context.Context) (*Graph, error) {
 }
 
 func (v *ObjectState) SetN(_arg *Node) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectWasmValue(ctx, _arg)
 	if err != nil {
@@ -5864,6 +6123,9 @@ func (v *ObjectState) GetN() *Node {
 
 func (v *ObjectState) getN(ctx context.Context) (*Node, error) {
 	var zero *Node
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "ObjectState_n", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -5874,6 +6136,9 @@ func (v *ObjectState) getN(ctx context.Context) (*Node, error) {
 }
 
 func (v *ObjectState) SetE(_arg *Edge) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectWasmValue(ctx, _arg)
 	if err != nil {
@@ -5892,6 +6157,9 @@ func (v *ObjectState) GetE() *Edge {
 
 func (v *ObjectState) getE(ctx context.Context) (*Edge, error) {
 	var zero *Edge
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "ObjectState_e", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -5902,6 +6170,9 @@ func (v *ObjectState) getE(ctx context.Context) (*Edge, error) {
 }
 
 func (v *ObjectState) SetPencolor(_arg *Color) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectWasmValue(ctx, _arg)
 	if err != nil {
@@ -5920,6 +6191,9 @@ func (v *ObjectState) GetPencolor() *Color {
 
 func (v *ObjectState) getPencolor(ctx context.Context) (*Color, error) {
 	var zero *Color
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "ObjectState_pencolor", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -5930,6 +6204,9 @@ func (v *ObjectState) getPencolor(ctx context.Context) (*Color, error) {
 }
 
 func (v *ObjectState) SetFillcolor(_arg *Color) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectWasmValue(ctx, _arg)
 	if err != nil {
@@ -5948,6 +6225,9 @@ func (v *ObjectState) GetFillcolor() *Color {
 
 func (v *ObjectState) getFillcolor(ctx context.Context) (*Color, error) {
 	var zero *Color
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "ObjectState_fillcolor", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -5958,6 +6238,9 @@ func (v *ObjectState) getFillcolor(ctx context.Context) (*Color, error) {
 }
 
 func (v *ObjectState) SetStopcolor(_arg *Color) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectWasmValue(ctx, _arg)
 	if err != nil {
@@ -5976,6 +6259,9 @@ func (v *ObjectState) GetStopcolor() *Color {
 
 func (v *ObjectState) getStopcolor(ctx context.Context) (*Color, error) {
 	var zero *Color
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "ObjectState_stopcolor", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -5986,6 +6272,9 @@ func (v *ObjectState) getStopcolor(ctx context.Context) (*Color, error) {
 }
 
 func (v *ObjectState) SetPen(_arg PenType) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toIntWasmValue(ctx, _arg)
 	if err != nil {
@@ -6004,6 +6293,9 @@ func (v *ObjectState) GetPen() PenType {
 
 func (v *ObjectState) getPen(ctx context.Context) (PenType, error) {
 	var zero PenType
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "ObjectState_pen", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -6013,6 +6305,9 @@ func (v *ObjectState) getPen(ctx context.Context) (PenType, error) {
 }
 
 func (v *ObjectState) SetFill(_arg FillType) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toIntWasmValue(ctx, _arg)
 	if err != nil {
@@ -6031,6 +6326,9 @@ func (v *ObjectState) GetFill() FillType {
 
 func (v *ObjectState) getFill(ctx context.Context) (FillType, error) {
 	var zero FillType
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "ObjectState_fill", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -6040,6 +6338,9 @@ func (v *ObjectState) getFill(ctx context.Context) (FillType, error) {
 }
 
 func (v *ObjectState) SetPenwidth(_arg float64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toDoubleWasmValue(ctx, _arg)
 	if err != nil {
@@ -6058,6 +6359,9 @@ func (v *ObjectState) GetPenwidth() float64 {
 
 func (v *ObjectState) getPenwidth(ctx context.Context) (float64, error) {
 	var zero float64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "ObjectState_penwidth", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -6076,6 +6380,9 @@ func (v *ObjectState) GetRawstyle() []string {
 
 func (v *ObjectState) getRawstyle(ctx context.Context) ([]string, error) {
 	var zero []string
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "ObjectState_rawstyle", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -6092,6 +6399,9 @@ func (v *ObjectState) getRawstyle(ctx context.Context) ([]string, error) {
 }
 
 func (v *ObjectState) SetLabel(_arg string) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toStringWasmValue(ctx, _arg)
 	if err != nil {
@@ -6110,6 +6420,9 @@ func (v *ObjectState) GetLabel() string {
 
 func (v *ObjectState) getLabel(ctx context.Context) (string, error) {
 	var zero string
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "ObjectState_label", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -6122,6 +6435,9 @@ func (v *ObjectState) getLabel(ctx context.Context) (string, error) {
 }
 
 func (v *ObjectState) SetId(_arg string) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toStringWasmValue(ctx, _arg)
 	if err != nil {
@@ -6140,6 +6456,9 @@ func (v *ObjectState) GetId() string {
 
 func (v *ObjectState) getId(ctx context.Context) (string, error) {
 	var zero string
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "ObjectState_id", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -6204,6 +6523,9 @@ func newJobSlice(v []uint64) []*Job {
 	return ret
 }
 func (v *Job) SetGvc(_arg *Context) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectWasmValue(ctx, _arg)
 	if err != nil {
@@ -6222,6 +6544,9 @@ func (v *Job) GetGvc() *Context {
 
 func (v *Job) getGvc(ctx context.Context) (*Context, error) {
 	var zero *Context
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Job_gvc", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -6232,6 +6557,9 @@ func (v *Job) getGvc(ctx context.Context) (*Context, error) {
 }
 
 func (v *Job) SetObj(_arg *ObjectState) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectWasmValue(ctx, _arg)
 	if err != nil {
@@ -6250,6 +6578,9 @@ func (v *Job) GetObj() *ObjectState {
 
 func (v *Job) getObj(ctx context.Context) (*ObjectState, error) {
 	var zero *ObjectState
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Job_obj", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -6260,6 +6591,9 @@ func (v *Job) getObj(ctx context.Context) (*ObjectState, error) {
 }
 
 func (v *Job) SetOutputFilename(_arg string) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toStringWasmValue(ctx, _arg)
 	if err != nil {
@@ -6278,6 +6612,9 @@ func (v *Job) GetOutputFilename() string {
 
 func (v *Job) getOutputFilename(ctx context.Context) (string, error) {
 	var zero string
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Job_output_filename", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -6290,6 +6627,9 @@ func (v *Job) getOutputFilename(ctx context.Context) (string, error) {
 }
 
 func (v *Job) SetOutputData(_arg string) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toStringWasmValue(ctx, _arg)
 	if err != nil {
@@ -6308,6 +6648,9 @@ func (v *Job) GetOutputData() string {
 
 func (v *Job) getOutputData(ctx context.Context) (string, error) {
 	var zero string
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Job_output_data", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -6320,6 +6663,9 @@ func (v *Job) getOutputData(ctx context.Context) (string, error) {
 }
 
 func (v *Job) SetOutputDataPosition(_arg uint) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toUintWasmValue(ctx, _arg)
 	if err != nil {
@@ -6338,6 +6684,9 @@ func (v *Job) GetOutputDataPosition() uint {
 
 func (v *Job) getOutputDataPosition(ctx context.Context) (uint, error) {
 	var zero uint
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Job_output_data_position", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -6347,6 +6696,9 @@ func (v *Job) getOutputDataPosition(ctx context.Context) (uint, error) {
 }
 
 func (v *Job) SetOutputLangname(_arg string) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toStringWasmValue(ctx, _arg)
 	if err != nil {
@@ -6365,6 +6717,9 @@ func (v *Job) GetOutputLangname() string {
 
 func (v *Job) getOutputLangname(ctx context.Context) (string, error) {
 	var zero string
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Job_output_langname", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -6377,6 +6732,9 @@ func (v *Job) getOutputLangname(ctx context.Context) (string, error) {
 }
 
 func (v *Job) SetExternalContext(_arg bool) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toBoolWasmValue(ctx, _arg)
 	if err != nil {
@@ -6395,6 +6753,9 @@ func (v *Job) GetExternalContext() bool {
 
 func (v *Job) getExternalContext(ctx context.Context) (bool, error) {
 	var zero bool
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Job_external_context", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -6404,6 +6765,9 @@ func (v *Job) getExternalContext(ctx context.Context) (bool, error) {
 }
 
 func (v *Job) SetFlags(_arg int64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toInt64WasmValue(ctx, _arg)
 	if err != nil {
@@ -6422,6 +6786,9 @@ func (v *Job) GetFlags() int64 {
 
 func (v *Job) getFlags(ctx context.Context) (int64, error) {
 	var zero int64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Job_flags", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -6431,6 +6798,9 @@ func (v *Job) getFlags(ctx context.Context) (int64, error) {
 }
 
 func (v *Job) SetZoom(_arg float64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toDoubleWasmValue(ctx, _arg)
 	if err != nil {
@@ -6449,6 +6819,9 @@ func (v *Job) GetZoom() float64 {
 
 func (v *Job) getZoom(ctx context.Context) (float64, error) {
 	var zero float64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Job_zoom", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -6458,6 +6831,9 @@ func (v *Job) getZoom(ctx context.Context) (float64, error) {
 }
 
 func (v *Job) SetRotation(_arg int64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toInt64WasmValue(ctx, _arg)
 	if err != nil {
@@ -6476,6 +6852,9 @@ func (v *Job) GetRotation() int64 {
 
 func (v *Job) getRotation(ctx context.Context) (int64, error) {
 	var zero int64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Job_rotation", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -6485,6 +6864,9 @@ func (v *Job) getRotation(ctx context.Context) (int64, error) {
 }
 
 func (v *Job) SetDpi(_arg *PointFloat) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectWasmValue(ctx, _arg)
 	if err != nil {
@@ -6503,6 +6885,9 @@ func (v *Job) GetDpi() *PointFloat {
 
 func (v *Job) getDpi(ctx context.Context) (*PointFloat, error) {
 	var zero *PointFloat
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Job_dpi", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -6513,6 +6898,9 @@ func (v *Job) getDpi(ctx context.Context) (*PointFloat, error) {
 }
 
 func (v *Job) SetWidth(_arg uint64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toUint64WasmValue(ctx, _arg)
 	if err != nil {
@@ -6531,6 +6919,9 @@ func (v *Job) GetWidth() uint64 {
 
 func (v *Job) getWidth(ctx context.Context) (uint64, error) {
 	var zero uint64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Job_width", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -6540,6 +6931,9 @@ func (v *Job) getWidth(ctx context.Context) (uint64, error) {
 }
 
 func (v *Job) SetHeight(_arg uint64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toUint64WasmValue(ctx, _arg)
 	if err != nil {
@@ -6558,6 +6952,9 @@ func (v *Job) GetHeight() uint64 {
 
 func (v *Job) getHeight(ctx context.Context) (uint64, error) {
 	var zero uint64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Job_height", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -6567,6 +6964,9 @@ func (v *Job) getHeight(ctx context.Context) (uint64, error) {
 }
 
 func (v *Job) SetScale(_arg *PointFloat) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectWasmValue(ctx, _arg)
 	if err != nil {
@@ -6585,6 +6985,9 @@ func (v *Job) GetScale() *PointFloat {
 
 func (v *Job) getScale(ctx context.Context) (*PointFloat, error) {
 	var zero *PointFloat
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Job_scale", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -6595,6 +6998,9 @@ func (v *Job) getScale(ctx context.Context) (*PointFloat, error) {
 }
 
 func (v *Job) SetTranslation(_arg *PointFloat) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectWasmValue(ctx, _arg)
 	if err != nil {
@@ -6613,6 +7019,9 @@ func (v *Job) GetTranslation() *PointFloat {
 
 func (v *Job) getTranslation(ctx context.Context) (*PointFloat, error) {
 	var zero *PointFloat
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Job_translation", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -6623,6 +7032,9 @@ func (v *Job) getTranslation(ctx context.Context) (*PointFloat, error) {
 }
 
 func (v *Job) SetPointer(_arg *PointFloat) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectWasmValue(ctx, _arg)
 	if err != nil {
@@ -6641,6 +7053,9 @@ func (v *Job) GetPointer() *PointFloat {
 
 func (v *Job) getPointer(ctx context.Context) (*PointFloat, error) {
 	var zero *PointFloat
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Job_pointer", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -6703,6 +7118,9 @@ func newPointSlice(v []uint64) []*Point {
 	return ret
 }
 func (v *Point) SetX(_arg int64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toInt64WasmValue(ctx, _arg)
 	if err != nil {
@@ -6721,6 +7139,9 @@ func (v *Point) GetX() int64 {
 
 func (v *Point) getX(ctx context.Context) (int64, error) {
 	var zero int64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Point_x", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -6730,6 +7151,9 @@ func (v *Point) getX(ctx context.Context) (int64, error) {
 }
 
 func (v *Point) SetY(_arg int64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toInt64WasmValue(ctx, _arg)
 	if err != nil {
@@ -6748,6 +7172,9 @@ func (v *Point) GetY() int64 {
 
 func (v *Point) getY(ctx context.Context) (int64, error) {
 	var zero int64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Point_y", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -6809,6 +7236,9 @@ func newBoxFloatSlice(v []uint64) []*BoxFloat {
 	return ret
 }
 func (v *BoxFloat) SetLl(_arg *PointFloat) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectWasmValue(ctx, _arg)
 	if err != nil {
@@ -6827,6 +7257,9 @@ func (v *BoxFloat) GetLl() *PointFloat {
 
 func (v *BoxFloat) getLl(ctx context.Context) (*PointFloat, error) {
 	var zero *PointFloat
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "BoxFloat_ll", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -6837,6 +7270,9 @@ func (v *BoxFloat) getLl(ctx context.Context) (*PointFloat, error) {
 }
 
 func (v *BoxFloat) SetUr(_arg *PointFloat) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectWasmValue(ctx, _arg)
 	if err != nil {
@@ -6855,6 +7291,9 @@ func (v *BoxFloat) GetUr() *PointFloat {
 
 func (v *BoxFloat) getUr(ctx context.Context) (*PointFloat, error) {
 	var zero *PointFloat
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "BoxFloat_ur", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -6917,6 +7356,9 @@ func newBoxSlice(v []uint64) []*Box {
 	return ret
 }
 func (v *Box) SetLl(_arg *Point) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectWasmValue(ctx, _arg)
 	if err != nil {
@@ -6935,6 +7377,9 @@ func (v *Box) GetLl() *Point {
 
 func (v *Box) getLl(ctx context.Context) (*Point, error) {
 	var zero *Point
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Box_ll", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -6945,6 +7390,9 @@ func (v *Box) getLl(ctx context.Context) (*Point, error) {
 }
 
 func (v *Box) SetUr(_arg *Point) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectWasmValue(ctx, _arg)
 	if err != nil {
@@ -6963,6 +7411,9 @@ func (v *Box) GetUr() *Point {
 
 func (v *Box) getUr(ctx context.Context) (*Point, error) {
 	var zero *Point
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Box_ur", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -7025,6 +7476,9 @@ func newColorSlice(v []uint64) []*Color {
 	return ret
 }
 func (v *Color) SetRgbaDouble(_arg []float64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toDoubleArrayWasmValue(ctx, _arg)
 	if err != nil {
@@ -7046,6 +7500,9 @@ func (v *Color) GetRgbaDouble() []float64 {
 
 func (v *Color) getRgbaDouble(ctx context.Context) ([]float64, error) {
 	var zero []float64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Color_rgba_double", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -7059,6 +7516,9 @@ func (v *Color) getRgbaDouble(ctx context.Context) ([]float64, error) {
 }
 
 func (v *Color) SetHsva(_arg []float64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toDoubleArrayWasmValue(ctx, _arg)
 	if err != nil {
@@ -7080,6 +7540,9 @@ func (v *Color) GetHsva() []float64 {
 
 func (v *Color) getHsva(ctx context.Context) ([]float64, error) {
 	var zero []float64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Color_hsva", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -7093,6 +7556,9 @@ func (v *Color) getHsva(ctx context.Context) ([]float64, error) {
 }
 
 func (v *Color) SetRgbaUint(_arg []uint) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toUintArrayWasmValue(ctx, _arg)
 	if err != nil {
@@ -7114,6 +7580,9 @@ func (v *Color) GetRgbaUint() []uint {
 
 func (v *Color) getRgbaUint(ctx context.Context) ([]uint, error) {
 	var zero []uint
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Color_rgba_uint", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -7127,6 +7596,9 @@ func (v *Color) getRgbaUint(ctx context.Context) ([]uint, error) {
 }
 
 func (v *Color) SetRgbaInt(_arg []int) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toIntArrayWasmValue(ctx, _arg)
 	if err != nil {
@@ -7148,6 +7620,9 @@ func (v *Color) GetRgbaInt() []int {
 
 func (v *Color) getRgbaInt(ctx context.Context) ([]int, error) {
 	var zero []int
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Color_rgba_int", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -7161,6 +7636,9 @@ func (v *Color) getRgbaInt(ctx context.Context) ([]int, error) {
 }
 
 func (v *Color) SetString(_arg string) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toStringWasmValue(ctx, _arg)
 	if err != nil {
@@ -7179,6 +7657,9 @@ func (v *Color) GetString() string {
 
 func (v *Color) getString(ctx context.Context) (string, error) {
 	var zero string
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Color_string", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -7191,6 +7672,9 @@ func (v *Color) getString(ctx context.Context) (string, error) {
 }
 
 func (v *Color) SetIndex(_arg int64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toInt64WasmValue(ctx, _arg)
 	if err != nil {
@@ -7209,6 +7693,9 @@ func (v *Color) GetIndex() int64 {
 
 func (v *Color) getIndex(ctx context.Context) (int64, error) {
 	var zero int64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Color_index", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -7218,6 +7705,9 @@ func (v *Color) getIndex(ctx context.Context) (int64, error) {
 }
 
 func (v *Color) SetType(_arg ColorType) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toIntWasmValue(ctx, _arg)
 	if err != nil {
@@ -7236,6 +7726,9 @@ func (v *Color) GetType() ColorType {
 
 func (v *Color) getType(ctx context.Context) (ColorType, error) {
 	var zero ColorType
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Color_type", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -7297,6 +7790,9 @@ func newPointFloatSlice(v []uint64) []*PointFloat {
 	return ret
 }
 func (v *PointFloat) SetX(_arg float64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toDoubleWasmValue(ctx, _arg)
 	if err != nil {
@@ -7315,6 +7811,9 @@ func (v *PointFloat) GetX() float64 {
 
 func (v *PointFloat) getX(ctx context.Context) (float64, error) {
 	var zero float64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "PointFloat_x", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -7324,6 +7823,9 @@ func (v *PointFloat) getX(ctx context.Context) (float64, error) {
 }
 
 func (v *PointFloat) SetY(_arg float64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toDoubleWasmValue(ctx, _arg)
 	if err != nil {
@@ -7342,6 +7844,9 @@ func (v *PointFloat) GetY() float64 {
 
 func (v *PointFloat) getY(ctx context.Context) (float64, error) {
 	var zero float64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "PointFloat_y", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -7403,6 +7908,9 @@ func newPostscriptAliasSlice(v []uint64) []*PostscriptAlias {
 	return ret
 }
 func (v *PostscriptAlias) SetName(_arg string) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toStringWasmValue(ctx, _arg)
 	if err != nil {
@@ -7421,6 +7929,9 @@ func (v *PostscriptAlias) GetName() string {
 
 func (v *PostscriptAlias) getName(ctx context.Context) (string, error) {
 	var zero string
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "PostscriptAlias_name", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -7433,6 +7944,9 @@ func (v *PostscriptAlias) getName(ctx context.Context) (string, error) {
 }
 
 func (v *PostscriptAlias) SetFamily(_arg string) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toStringWasmValue(ctx, _arg)
 	if err != nil {
@@ -7451,6 +7965,9 @@ func (v *PostscriptAlias) GetFamily() string {
 
 func (v *PostscriptAlias) getFamily(ctx context.Context) (string, error) {
 	var zero string
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "PostscriptAlias_family", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -7463,6 +7980,9 @@ func (v *PostscriptAlias) getFamily(ctx context.Context) (string, error) {
 }
 
 func (v *PostscriptAlias) SetWeight(_arg string) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toStringWasmValue(ctx, _arg)
 	if err != nil {
@@ -7481,6 +8001,9 @@ func (v *PostscriptAlias) GetWeight() string {
 
 func (v *PostscriptAlias) getWeight(ctx context.Context) (string, error) {
 	var zero string
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "PostscriptAlias_weight", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -7493,6 +8016,9 @@ func (v *PostscriptAlias) getWeight(ctx context.Context) (string, error) {
 }
 
 func (v *PostscriptAlias) SetStretch(_arg string) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toStringWasmValue(ctx, _arg)
 	if err != nil {
@@ -7511,6 +8037,9 @@ func (v *PostscriptAlias) GetStretch() string {
 
 func (v *PostscriptAlias) getStretch(ctx context.Context) (string, error) {
 	var zero string
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "PostscriptAlias_stretch", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -7523,6 +8052,9 @@ func (v *PostscriptAlias) getStretch(ctx context.Context) (string, error) {
 }
 
 func (v *PostscriptAlias) SetStyle(_arg string) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toStringWasmValue(ctx, _arg)
 	if err != nil {
@@ -7541,6 +8073,9 @@ func (v *PostscriptAlias) GetStyle() string {
 
 func (v *PostscriptAlias) getStyle(ctx context.Context) (string, error) {
 	var zero string
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "PostscriptAlias_style", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -7553,6 +8088,9 @@ func (v *PostscriptAlias) getStyle(ctx context.Context) (string, error) {
 }
 
 func (v *PostscriptAlias) SetXfigCode(_arg int64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toInt64WasmValue(ctx, _arg)
 	if err != nil {
@@ -7571,6 +8109,9 @@ func (v *PostscriptAlias) GetXfigCode() int64 {
 
 func (v *PostscriptAlias) getXfigCode(ctx context.Context) (int64, error) {
 	var zero int64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "PostscriptAlias_xfig_code", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -7580,6 +8121,9 @@ func (v *PostscriptAlias) getXfigCode(ctx context.Context) (int64, error) {
 }
 
 func (v *PostscriptAlias) SetSvgFontFamily(_arg string) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toStringWasmValue(ctx, _arg)
 	if err != nil {
@@ -7598,6 +8142,9 @@ func (v *PostscriptAlias) GetSvgFontFamily() string {
 
 func (v *PostscriptAlias) getSvgFontFamily(ctx context.Context) (string, error) {
 	var zero string
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "PostscriptAlias_svg_font_family", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -7610,6 +8157,9 @@ func (v *PostscriptAlias) getSvgFontFamily(ctx context.Context) (string, error) 
 }
 
 func (v *PostscriptAlias) SetSvgFontWeight(_arg string) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toStringWasmValue(ctx, _arg)
 	if err != nil {
@@ -7628,6 +8178,9 @@ func (v *PostscriptAlias) GetSvgFontWeight() string {
 
 func (v *PostscriptAlias) getSvgFontWeight(ctx context.Context) (string, error) {
 	var zero string
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "PostscriptAlias_svg_font_weight", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -7640,6 +8193,9 @@ func (v *PostscriptAlias) getSvgFontWeight(ctx context.Context) (string, error) 
 }
 
 func (v *PostscriptAlias) SetSvgFontStyle(_arg string) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toStringWasmValue(ctx, _arg)
 	if err != nil {
@@ -7658,6 +8214,9 @@ func (v *PostscriptAlias) GetSvgFontStyle() string {
 
 func (v *PostscriptAlias) getSvgFontStyle(ctx context.Context) (string, error) {
 	var zero string
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "PostscriptAlias_svg_font_style", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -7722,6 +8281,9 @@ func newTextFontSlice(v []uint64) []*TextFont {
 	return ret
 }
 func (v *TextFont) SetName(_arg string) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toStringWasmValue(ctx, _arg)
 	if err != nil {
@@ -7740,6 +8302,9 @@ func (v *TextFont) GetName() string {
 
 func (v *TextFont) getName(ctx context.Context) (string, error) {
 	var zero string
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "TextFont_name", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -7752,6 +8317,9 @@ func (v *TextFont) getName(ctx context.Context) (string, error) {
 }
 
 func (v *TextFont) SetColor(_arg string) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toStringWasmValue(ctx, _arg)
 	if err != nil {
@@ -7770,6 +8338,9 @@ func (v *TextFont) GetColor() string {
 
 func (v *TextFont) getColor(ctx context.Context) (string, error) {
 	var zero string
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "TextFont_color", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -7782,6 +8353,9 @@ func (v *TextFont) getColor(ctx context.Context) (string, error) {
 }
 
 func (v *TextFont) SetPostscriptAlias(_arg *PostscriptAlias) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectWasmValue(ctx, _arg)
 	if err != nil {
@@ -7800,6 +8374,9 @@ func (v *TextFont) GetPostscriptAlias() *PostscriptAlias {
 
 func (v *TextFont) getPostscriptAlias(ctx context.Context) (*PostscriptAlias, error) {
 	var zero *PostscriptAlias
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "TextFont_postscript_alias", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -7810,6 +8387,9 @@ func (v *TextFont) getPostscriptAlias(ctx context.Context) (*PostscriptAlias, er
 }
 
 func (v *TextFont) SetSize(_arg float64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toDoubleWasmValue(ctx, _arg)
 	if err != nil {
@@ -7828,6 +8408,9 @@ func (v *TextFont) GetSize() float64 {
 
 func (v *TextFont) getSize(ctx context.Context) (float64, error) {
 	var zero float64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "TextFont_size", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -7837,6 +8420,9 @@ func (v *TextFont) getSize(ctx context.Context) (float64, error) {
 }
 
 func (v *TextFont) SetFlags(_arg uint64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toUint64WasmValue(ctx, _arg)
 	if err != nil {
@@ -7855,6 +8441,9 @@ func (v *TextFont) GetFlags() uint64 {
 
 func (v *TextFont) getFlags(ctx context.Context) (uint64, error) {
 	var zero uint64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "TextFont_flags", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -7864,6 +8453,9 @@ func (v *TextFont) getFlags(ctx context.Context) (uint64, error) {
 }
 
 func (v *TextFont) SetCount(_arg uint64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toUint64WasmValue(ctx, _arg)
 	if err != nil {
@@ -7882,6 +8474,9 @@ func (v *TextFont) GetCount() uint64 {
 
 func (v *TextFont) getCount(ctx context.Context) (uint64, error) {
 	var zero uint64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "TextFont_count", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -7943,6 +8538,9 @@ func newTextspanSlice(v []uint64) []*Textspan {
 	return ret
 }
 func (v *Textspan) SetStr(_arg string) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toStringWasmValue(ctx, _arg)
 	if err != nil {
@@ -7961,6 +8559,9 @@ func (v *Textspan) GetStr() string {
 
 func (v *Textspan) getStr(ctx context.Context) (string, error) {
 	var zero string
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Textspan_str", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -7973,6 +8574,9 @@ func (v *Textspan) getStr(ctx context.Context) (string, error) {
 }
 
 func (v *Textspan) SetFont(_arg *TextFont) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectWasmValue(ctx, _arg)
 	if err != nil {
@@ -7991,6 +8595,9 @@ func (v *Textspan) GetFont() *TextFont {
 
 func (v *Textspan) getFont(ctx context.Context) (*TextFont, error) {
 	var zero *TextFont
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Textspan_font", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -8001,6 +8608,9 @@ func (v *Textspan) getFont(ctx context.Context) (*TextFont, error) {
 }
 
 func (v *Textspan) SetYOffsetLayout(_arg float64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toDoubleWasmValue(ctx, _arg)
 	if err != nil {
@@ -8019,6 +8629,9 @@ func (v *Textspan) GetYOffsetLayout() float64 {
 
 func (v *Textspan) getYOffsetLayout(ctx context.Context) (float64, error) {
 	var zero float64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Textspan_y_offset_layout", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -8028,6 +8641,9 @@ func (v *Textspan) getYOffsetLayout(ctx context.Context) (float64, error) {
 }
 
 func (v *Textspan) SetYOffsetCenterLine(_arg float64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toDoubleWasmValue(ctx, _arg)
 	if err != nil {
@@ -8046,6 +8662,9 @@ func (v *Textspan) GetYOffsetCenterLine() float64 {
 
 func (v *Textspan) getYOffsetCenterLine(ctx context.Context) (float64, error) {
 	var zero float64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Textspan_y_offset_center_line", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -8055,6 +8674,9 @@ func (v *Textspan) getYOffsetCenterLine(ctx context.Context) (float64, error) {
 }
 
 func (v *Textspan) SetSize(_arg *PointFloat) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectWasmValue(ctx, _arg)
 	if err != nil {
@@ -8073,6 +8695,9 @@ func (v *Textspan) GetSize() *PointFloat {
 
 func (v *Textspan) getSize(ctx context.Context) (*PointFloat, error) {
 	var zero *PointFloat
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Textspan_size", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -8083,6 +8708,9 @@ func (v *Textspan) getSize(ctx context.Context) (*PointFloat, error) {
 }
 
 func (v *Textspan) SetJust(_arg int64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toInt64WasmValue(ctx, _arg)
 	if err != nil {
@@ -8101,6 +8729,9 @@ func (v *Textspan) GetJust() int64 {
 
 func (v *Textspan) getJust(ctx context.Context) (int64, error) {
 	var zero int64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "Textspan_just", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -8165,6 +8796,9 @@ func (v *RenderEngine) SetBeginJob(ctx context.Context, arg *CallbackFunc[func(c
 	if mod.lookupFuncMap.RenderEngine_BeginJob == nil {
 		return fmt.Errorf("%w: call Register_RenderEngine_BeginJob first", ErrNotRegistered)
 	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	mod.registerCallback(func() { mod.callbackFuncMap.RenderEngine_BeginJob[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "RenderEngine_begin_job", v.getPtr())
 }
@@ -8172,6 +8806,9 @@ func (v *RenderEngine) SetBeginJob(ctx context.Context, arg *CallbackFunc[func(c
 func (v *RenderEngine) SetEndJob(ctx context.Context, arg *CallbackFunc[func(context.Context, *Job) error]) error {
 	if mod.lookupFuncMap.RenderEngine_EndJob == nil {
 		return fmt.Errorf("%w: call Register_RenderEngine_EndJob first", ErrNotRegistered)
+	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
 	}
 	mod.registerCallback(func() { mod.callbackFuncMap.RenderEngine_EndJob[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "RenderEngine_end_job", v.getPtr())
@@ -8181,6 +8818,9 @@ func (v *RenderEngine) SetBeginGraph(ctx context.Context, arg *CallbackFunc[func
 	if mod.lookupFuncMap.RenderEngine_BeginGraph == nil {
 		return fmt.Errorf("%w: call Register_RenderEngine_BeginGraph first", ErrNotRegistered)
 	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	mod.registerCallback(func() { mod.callbackFuncMap.RenderEngine_BeginGraph[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "RenderEngine_begin_graph", v.getPtr())
 }
@@ -8188,6 +8828,9 @@ func (v *RenderEngine) SetBeginGraph(ctx context.Context, arg *CallbackFunc[func
 func (v *RenderEngine) SetEndGraph(ctx context.Context, arg *CallbackFunc[func(context.Context, *Job) error]) error {
 	if mod.lookupFuncMap.RenderEngine_EndGraph == nil {
 		return fmt.Errorf("%w: call Register_RenderEngine_EndGraph first", ErrNotRegistered)
+	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
 	}
 	mod.registerCallback(func() { mod.callbackFuncMap.RenderEngine_EndGraph[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "RenderEngine_end_graph", v.getPtr())
@@ -8197,6 +8840,9 @@ func (v *RenderEngine) SetBeginLayer(ctx context.Context, arg *CallbackFunc[func
 	if mod.lookupFuncMap.RenderEngine_BeginLayer == nil {
 		return fmt.Errorf("%w: call Register_RenderEngine_BeginLayer first", ErrNotRegistered)
 	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	mod.registerCallback(func() { mod.callbackFuncMap.RenderEngine_BeginLayer[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "RenderEngine_begin_layer", v.getPtr())
 }
@@ -8204,6 +8850,9 @@ func (v *RenderEngine) SetBeginLayer(ctx context.Context, arg *CallbackFunc[func
 func (v *RenderEngine) SetEndLayer(ctx context.Context, arg *CallbackFunc[func(context.Context, *Job) error]) error {
 	if mod.lookupFuncMap.RenderEngine_EndLayer == nil {
 		return fmt.Errorf("%w: call Register_RenderEngine_EndLayer first", ErrNotRegistered)
+	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
 	}
 	mod.registerCallback(func() { mod.callbackFuncMap.RenderEngine_EndLayer[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "RenderEngine_end_layer", v.getPtr())
@@ -8213,6 +8862,9 @@ func (v *RenderEngine) SetBeginPage(ctx context.Context, arg *CallbackFunc[func(
 	if mod.lookupFuncMap.RenderEngine_BeginPage == nil {
 		return fmt.Errorf("%w: call Register_RenderEngine_BeginPage first", ErrNotRegistered)
 	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	mod.registerCallback(func() { mod.callbackFuncMap.RenderEngine_BeginPage[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "RenderEngine_begin_page", v.getPtr())
 }
@@ -8220,6 +8872,9 @@ func (v *RenderEngine) SetBeginPage(ctx context.Context, arg *CallbackFunc[func(
 func (v *RenderEngine) SetEndPage(ctx context.Context, arg *CallbackFunc[func(context.Context, *Job) error]) error {
 	if mod.lookupFuncMap.RenderEngine_EndPage == nil {
 		return fmt.Errorf("%w: call Register_RenderEngine_EndPage first", ErrNotRegistered)
+	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
 	}
 	mod.registerCallback(func() { mod.callbackFuncMap.RenderEngine_EndPage[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "RenderEngine_end_page", v.getPtr())
@@ -8229,6 +8884,9 @@ func (v *RenderEngine) SetBeginCluster(ctx context.Context, arg *CallbackFunc[fu
 	if mod.lookupFuncMap.RenderEngine_BeginCluster == nil {
 		return fmt.Errorf("%w: call Register_RenderEngine_BeginCluster first", ErrNotRegistered)
 	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	mod.registerCallback(func() { mod.callbackFuncMap.RenderEngine_BeginCluster[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "RenderEngine_begin_cluster", v.getPtr())
 }
@@ -8236,6 +8894,9 @@ func (v *RenderEngine) SetBeginCluster(ctx context.Context, arg *CallbackFunc[fu
 func (v *RenderEngine) SetEndCluster(ctx context.Context, arg *CallbackFunc[func(context.Context, *Job) error]) error {
 	if mod.lookupFuncMap.RenderEngine_EndCluster == nil {
 		return fmt.Errorf("%w: call Register_RenderEngine_EndCluster first", ErrNotRegistered)
+	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
 	}
 	mod.registerCallback(func() { mod.callbackFuncMap.RenderEngine_EndCluster[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "RenderEngine_end_cluster", v.getPtr())
@@ -8245,6 +8906,9 @@ func (v *RenderEngine) SetBeginNodes(ctx context.Context, arg *CallbackFunc[func
 	if mod.lookupFuncMap.RenderEngine_BeginNodes == nil {
 		return fmt.Errorf("%w: call Register_RenderEngine_BeginNodes first", ErrNotRegistered)
 	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	mod.registerCallback(func() { mod.callbackFuncMap.RenderEngine_BeginNodes[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "RenderEngine_begin_nodes", v.getPtr())
 }
@@ -8252,6 +8916,9 @@ func (v *RenderEngine) SetBeginNodes(ctx context.Context, arg *CallbackFunc[func
 func (v *RenderEngine) SetEndNodes(ctx context.Context, arg *CallbackFunc[func(context.Context, *Job) error]) error {
 	if mod.lookupFuncMap.RenderEngine_EndNodes == nil {
 		return fmt.Errorf("%w: call Register_RenderEngine_EndNodes first", ErrNotRegistered)
+	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
 	}
 	mod.registerCallback(func() { mod.callbackFuncMap.RenderEngine_EndNodes[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "RenderEngine_end_nodes", v.getPtr())
@@ -8261,6 +8928,9 @@ func (v *RenderEngine) SetBeginEdges(ctx context.Context, arg *CallbackFunc[func
 	if mod.lookupFuncMap.RenderEngine_BeginEdges == nil {
 		return fmt.Errorf("%w: call Register_RenderEngine_BeginEdges first", ErrNotRegistered)
 	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	mod.registerCallback(func() { mod.callbackFuncMap.RenderEngine_BeginEdges[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "RenderEngine_begin_edges", v.getPtr())
 }
@@ -8268,6 +8938,9 @@ func (v *RenderEngine) SetBeginEdges(ctx context.Context, arg *CallbackFunc[func
 func (v *RenderEngine) SetEndEdges(ctx context.Context, arg *CallbackFunc[func(context.Context, *Job) error]) error {
 	if mod.lookupFuncMap.RenderEngine_EndEdges == nil {
 		return fmt.Errorf("%w: call Register_RenderEngine_EndEdges first", ErrNotRegistered)
+	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
 	}
 	mod.registerCallback(func() { mod.callbackFuncMap.RenderEngine_EndEdges[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "RenderEngine_end_edges", v.getPtr())
@@ -8277,6 +8950,9 @@ func (v *RenderEngine) SetBeginNode(ctx context.Context, arg *CallbackFunc[func(
 	if mod.lookupFuncMap.RenderEngine_BeginNode == nil {
 		return fmt.Errorf("%w: call Register_RenderEngine_BeginNode first", ErrNotRegistered)
 	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	mod.registerCallback(func() { mod.callbackFuncMap.RenderEngine_BeginNode[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "RenderEngine_begin_node", v.getPtr())
 }
@@ -8284,6 +8960,9 @@ func (v *RenderEngine) SetBeginNode(ctx context.Context, arg *CallbackFunc[func(
 func (v *RenderEngine) SetEndNode(ctx context.Context, arg *CallbackFunc[func(context.Context, *Job) error]) error {
 	if mod.lookupFuncMap.RenderEngine_EndNode == nil {
 		return fmt.Errorf("%w: call Register_RenderEngine_EndNode first", ErrNotRegistered)
+	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
 	}
 	mod.registerCallback(func() { mod.callbackFuncMap.RenderEngine_EndNode[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "RenderEngine_end_node", v.getPtr())
@@ -8293,6 +8972,9 @@ func (v *RenderEngine) SetBeginEdge(ctx context.Context, arg *CallbackFunc[func(
 	if mod.lookupFuncMap.RenderEngine_BeginEdge == nil {
 		return fmt.Errorf("%w: call Register_RenderEngine_BeginEdge first", ErrNotRegistered)
 	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	mod.registerCallback(func() { mod.callbackFuncMap.RenderEngine_BeginEdge[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "RenderEngine_begin_edge", v.getPtr())
 }
@@ -8300,6 +8982,9 @@ func (v *RenderEngine) SetBeginEdge(ctx context.Context, arg *CallbackFunc[func(
 func (v *RenderEngine) SetEndEdge(ctx context.Context, arg *CallbackFunc[func(context.Context, *Job) error]) error {
 	if mod.lookupFuncMap.RenderEngine_EndEdge == nil {
 		return fmt.Errorf("%w: call Register_RenderEngine_EndEdge first", ErrNotRegistered)
+	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
 	}
 	mod.registerCallback(func() { mod.callbackFuncMap.RenderEngine_EndEdge[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "RenderEngine_end_edge", v.getPtr())
@@ -8309,6 +8994,9 @@ func (v *RenderEngine) SetBeginAnchor(ctx context.Context, arg *CallbackFunc[fun
 	if mod.lookupFuncMap.RenderEngine_BeginAnchor == nil {
 		return fmt.Errorf("%w: call Register_RenderEngine_BeginAnchor first", ErrNotRegistered)
 	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	mod.registerCallback(func() { mod.callbackFuncMap.RenderEngine_BeginAnchor[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "RenderEngine_begin_anchor", v.getPtr())
 }
@@ -8316,6 +9004,9 @@ func (v *RenderEngine) SetBeginAnchor(ctx context.Context, arg *CallbackFunc[fun
 func (v *RenderEngine) SetEndAnchor(ctx context.Context, arg *CallbackFunc[func(context.Context, *Job) error]) error {
 	if mod.lookupFuncMap.RenderEngine_EndAnchor == nil {
 		return fmt.Errorf("%w: call Register_RenderEngine_EndAnchor first", ErrNotRegistered)
+	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
 	}
 	mod.registerCallback(func() { mod.callbackFuncMap.RenderEngine_EndAnchor[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "RenderEngine_end_anchor", v.getPtr())
@@ -8325,6 +9016,9 @@ func (v *RenderEngine) SetBeginLabel(ctx context.Context, arg *CallbackFunc[func
 	if mod.lookupFuncMap.RenderEngine_BeginLabel == nil {
 		return fmt.Errorf("%w: call Register_RenderEngine_BeginLabel first", ErrNotRegistered)
 	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	mod.registerCallback(func() { mod.callbackFuncMap.RenderEngine_BeginLabel[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "RenderEngine_begin_label", v.getPtr())
 }
@@ -8332,6 +9026,9 @@ func (v *RenderEngine) SetBeginLabel(ctx context.Context, arg *CallbackFunc[func
 func (v *RenderEngine) SetEndLabel(ctx context.Context, arg *CallbackFunc[func(context.Context, *Job) error]) error {
 	if mod.lookupFuncMap.RenderEngine_EndLabel == nil {
 		return fmt.Errorf("%w: call Register_RenderEngine_EndLabel first", ErrNotRegistered)
+	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
 	}
 	mod.registerCallback(func() { mod.callbackFuncMap.RenderEngine_EndLabel[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "RenderEngine_end_label", v.getPtr())
@@ -8341,6 +9038,9 @@ func (v *RenderEngine) SetTextspan(ctx context.Context, arg *CallbackFunc[func(c
 	if mod.lookupFuncMap.RenderEngine_Textspan == nil {
 		return fmt.Errorf("%w: call Register_RenderEngine_Textspan first", ErrNotRegistered)
 	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	mod.registerCallback(func() { mod.callbackFuncMap.RenderEngine_Textspan[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "RenderEngine_textspan", v.getPtr())
 }
@@ -8348,6 +9048,9 @@ func (v *RenderEngine) SetTextspan(ctx context.Context, arg *CallbackFunc[func(c
 func (v *RenderEngine) SetResolveColor(ctx context.Context, arg *CallbackFunc[func(context.Context, *Job, *Color) error]) error {
 	if mod.lookupFuncMap.RenderEngine_ResolveColor == nil {
 		return fmt.Errorf("%w: call Register_RenderEngine_ResolveColor first", ErrNotRegistered)
+	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
 	}
 	mod.registerCallback(func() { mod.callbackFuncMap.RenderEngine_ResolveColor[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "RenderEngine_resolve_color", v.getPtr())
@@ -8357,6 +9060,9 @@ func (v *RenderEngine) SetEllipse(ctx context.Context, arg *CallbackFunc[func(co
 	if mod.lookupFuncMap.RenderEngine_Ellipse == nil {
 		return fmt.Errorf("%w: call Register_RenderEngine_Ellipse first", ErrNotRegistered)
 	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	mod.registerCallback(func() { mod.callbackFuncMap.RenderEngine_Ellipse[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "RenderEngine_ellipse", v.getPtr())
 }
@@ -8364,6 +9070,9 @@ func (v *RenderEngine) SetEllipse(ctx context.Context, arg *CallbackFunc[func(co
 func (v *RenderEngine) SetPolygon(ctx context.Context, arg *CallbackFunc[func(context.Context, *Job, []*PointFloat, uint32, int) error]) error {
 	if mod.lookupFuncMap.RenderEngine_Polygon == nil {
 		return fmt.Errorf("%w: call Register_RenderEngine_Polygon first", ErrNotRegistered)
+	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
 	}
 	mod.registerCallback(func() { mod.callbackFuncMap.RenderEngine_Polygon[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "RenderEngine_polygon", v.getPtr())
@@ -8373,6 +9082,9 @@ func (v *RenderEngine) SetBeziercurve(ctx context.Context, arg *CallbackFunc[fun
 	if mod.lookupFuncMap.RenderEngine_Beziercurve == nil {
 		return fmt.Errorf("%w: call Register_RenderEngine_Beziercurve first", ErrNotRegistered)
 	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	mod.registerCallback(func() { mod.callbackFuncMap.RenderEngine_Beziercurve[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "RenderEngine_beziercurve", v.getPtr())
 }
@@ -8380,6 +9092,9 @@ func (v *RenderEngine) SetBeziercurve(ctx context.Context, arg *CallbackFunc[fun
 func (v *RenderEngine) SetPolyline(ctx context.Context, arg *CallbackFunc[func(context.Context, *Job, []*PointFloat, uint32) error]) error {
 	if mod.lookupFuncMap.RenderEngine_Polyline == nil {
 		return fmt.Errorf("%w: call Register_RenderEngine_Polyline first", ErrNotRegistered)
+	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
 	}
 	mod.registerCallback(func() { mod.callbackFuncMap.RenderEngine_Polyline[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "RenderEngine_polyline", v.getPtr())
@@ -8389,6 +9104,9 @@ func (v *RenderEngine) SetComment(ctx context.Context, arg *CallbackFunc[func(co
 	if mod.lookupFuncMap.RenderEngine_Comment == nil {
 		return fmt.Errorf("%w: call Register_RenderEngine_Comment first", ErrNotRegistered)
 	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	mod.registerCallback(func() { mod.callbackFuncMap.RenderEngine_Comment[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "RenderEngine_comment", v.getPtr())
 }
@@ -8396,6 +9114,9 @@ func (v *RenderEngine) SetComment(ctx context.Context, arg *CallbackFunc[func(co
 func (v *RenderEngine) SetLibraryShape(ctx context.Context, arg *CallbackFunc[func(context.Context, *Job, string, []*PointFloat, uint32, int) error]) error {
 	if mod.lookupFuncMap.RenderEngine_LibraryShape == nil {
 		return fmt.Errorf("%w: call Register_RenderEngine_LibraryShape first", ErrNotRegistered)
+	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
 	}
 	mod.registerCallback(func() { mod.callbackFuncMap.RenderEngine_LibraryShape[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "RenderEngine_library_shape", v.getPtr())
@@ -8457,6 +9178,9 @@ func (v *TextLayoutEngine) SetTextlayout(ctx context.Context, arg *CallbackFunc[
 	if mod.lookupFuncMap.TextLayoutEngine_TextLayout == nil {
 		return fmt.Errorf("%w: call Register_TextLayoutEngine_TextLayout first", ErrNotRegistered)
 	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	mod.registerCallback(func() { mod.callbackFuncMap.TextLayoutEngine_TextLayout[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "TextLayoutEngine_textlayout", v.getPtr())
 }
@@ -8516,6 +9240,9 @@ func newLoadImageEngineSlice(v []uint64) []*LoadImageEngine {
 func (v *LoadImageEngine) SetLoadImage(ctx context.Context, arg *CallbackFunc[func(context.Context, *Job, *UserShape, *BoxFloat, bool) error]) error {
 	if mod.lookupFuncMap.LoadImageEngine_LoadImage == nil {
 		return fmt.Errorf("%w: call Register_LoadImageEngine_LoadImage first", ErrNotRegistered)
+	}
+	if v.getPtr() == 0 {
+		return ErrNoObject
 	}
 	mod.registerCallback(func() { mod.callbackFuncMap.LoadImageEngine_LoadImage[arg.funcID] = arg.cb })
 	return mod.setFieldFunction(ctx, "LoadImageEngine_load_image", v.getPtr())
@@ -8619,6 +9346,9 @@ func newDeviceFeaturesSlice(v []uint64) []*DeviceFeatures {
 	return ret
 }
 func (v *DeviceFeatures) SetFlags(_arg int64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toInt64WasmValue(ctx, _arg)
 	if err != nil {
@@ -8637,6 +9367,9 @@ func (v *DeviceFeatures) GetFlags() int64 {
 
 func (v *DeviceFeatures) getFlags(ctx context.Context) (int64, error) {
 	var zero int64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "DeviceFeatures_flags", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -8646,6 +9379,9 @@ func (v *DeviceFeatures) getFlags(ctx context.Context) (int64, error) {
 }
 
 func (v *DeviceFeatures) SetDefaultDpi(_arg *PointFloat) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectWasmValue(ctx, _arg)
 	if err != nil {
@@ -8664,6 +9400,9 @@ func (v *DeviceFeatures) GetDefaultDpi() *PointFloat {
 
 func (v *DeviceFeatures) getDefaultDpi(ctx context.Context) (*PointFloat, error) {
 	var zero *PointFloat
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "DeviceFeatures_default_dpi", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -8726,6 +9465,9 @@ func newRenderFeaturesSlice(v []uint64) []*RenderFeatures {
 	return ret
 }
 func (v *RenderFeatures) SetFlags(_arg int64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toInt64WasmValue(ctx, _arg)
 	if err != nil {
@@ -8744,6 +9486,9 @@ func (v *RenderFeatures) GetFlags() int64 {
 
 func (v *RenderFeatures) getFlags(ctx context.Context) (int64, error) {
 	var zero int64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "RenderFeatures_flags", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -8753,6 +9498,9 @@ func (v *RenderFeatures) getFlags(ctx context.Context) (int64, error) {
 }
 
 func (v *RenderFeatures) SetDefaultPad(_arg float64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toDoubleWasmValue(ctx, _arg)
 	if err != nil {
@@ -8771,6 +9519,9 @@ func (v *RenderFeatures) GetDefaultPad() float64 {
 
 func (v *RenderFeatures) getDefaultPad(ctx context.Context) (float64, error) {
 	var zero float64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "RenderFeatures_default_pad", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -8780,6 +9531,9 @@ func (v *RenderFeatures) getDefaultPad(ctx context.Context) (float64, error) {
 }
 
 func (v *RenderFeatures) SetColorType(_arg ColorType) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toIntWasmValue(ctx, _arg)
 	if err != nil {
@@ -8798,6 +9552,9 @@ func (v *RenderFeatures) GetColorType() ColorType {
 
 func (v *RenderFeatures) getColorType(ctx context.Context) (ColorType, error) {
 	var zero ColorType
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "RenderFeatures_color_type", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -8904,6 +9661,9 @@ func newPluginInstalledSlice(v []uint64) []*PluginInstalled {
 	return ret
 }
 func (v *PluginInstalled) SetId(_arg int64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toInt64WasmValue(ctx, _arg)
 	if err != nil {
@@ -8922,6 +9682,9 @@ func (v *PluginInstalled) GetId() int64 {
 
 func (v *PluginInstalled) getId(ctx context.Context) (int64, error) {
 	var zero int64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "PluginInstalled_id", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -8931,6 +9694,9 @@ func (v *PluginInstalled) getId(ctx context.Context) (int64, error) {
 }
 
 func (v *PluginInstalled) SetType(_arg string) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toStringWasmValue(ctx, _arg)
 	if err != nil {
@@ -8949,6 +9715,9 @@ func (v *PluginInstalled) GetType() string {
 
 func (v *PluginInstalled) getType(ctx context.Context) (string, error) {
 	var zero string
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "PluginInstalled_type", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -8961,6 +9730,9 @@ func (v *PluginInstalled) getType(ctx context.Context) (string, error) {
 }
 
 func (v *PluginInstalled) SetQuality(_arg int64) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toInt64WasmValue(ctx, _arg)
 	if err != nil {
@@ -8979,6 +9751,9 @@ func (v *PluginInstalled) GetQuality() int64 {
 
 func (v *PluginInstalled) getQuality(ctx context.Context) (int64, error) {
 	var zero int64
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "PluginInstalled_quality", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -8988,6 +9763,9 @@ func (v *PluginInstalled) getQuality(ctx context.Context) (int64, error) {
 }
 
 func (v *PluginInstalled) SetEngine(_arg any) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toAnyWasmValue(ctx, _arg)
 	if err != nil {
@@ -9006,6 +9784,9 @@ func (v *PluginInstalled) GetEngine() any {
 
 func (v *PluginInstalled) getEngine(ctx context.Context) (any, error) {
 	var zero any
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "PluginInstalled_engine", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -9015,6 +9796,9 @@ func (v *PluginInstalled) getEngine(ctx context.Context) (any, error) {
 }
 
 func (v *PluginInstalled) SetFeatures(_arg any) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toAnyWasmValue(ctx, _arg)
 	if err != nil {
@@ -9033,6 +9817,9 @@ func (v *PluginInstalled) GetFeatures() any {
 
 func (v *PluginInstalled) getFeatures(ctx context.Context) (any, error) {
 	var zero any
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "PluginInstalled_features", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -9094,6 +9881,9 @@ func newPluginAPISlice(v []uint64) []*PluginAPI {
 	return ret
 }
 func (v *PluginAPI) SetApi(_arg API) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toIntWasmValue(ctx, _arg)
 	if err != nil {
@@ -9112,6 +9902,9 @@ func (v *PluginAPI) GetApi() API {
 
 func (v *PluginAPI) getApi(ctx context.Context) (API, error) {
 	var zero API
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "PluginAPI_api", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -9121,6 +9914,9 @@ func (v *PluginAPI) getApi(ctx context.Context) (API, error) {
 }
 
 func (v *PluginAPI) SetTypes(_arg []*PluginInstalled) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectArrayWasmValue(ctx, _arg)
 	if err != nil {
@@ -9185,6 +9981,9 @@ func newPluginLibrarySlice(v []uint64) []*PluginLibrary {
 	return ret
 }
 func (v *PluginLibrary) SetPackageName(_arg string) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toStringWasmValue(ctx, _arg)
 	if err != nil {
@@ -9203,6 +10002,9 @@ func (v *PluginLibrary) GetPackageName() string {
 
 func (v *PluginLibrary) getPackageName(ctx context.Context) (string, error) {
 	var zero string
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	p, err := mod.getField(ctx, "PluginLibrary_package_name", v.getPtr())
 	if err != nil {
 		return zero, err
@@ -9215,6 +10017,9 @@ func (v *PluginLibrary) getPackageName(ctx context.Context) (string, error) {
 }
 
 func (v *PluginLibrary) SetApis(_arg []*PluginAPI) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx := v.callContext(context.Background())
 	arg, err := mod.toObjectArrayWasmValue(ctx, _arg)
 	if err != nil {
@@ -9683,6 +10488,9 @@ func (v API) String() string {
 
 func (v *Graph) Close(ctx context.Context) (int, error) {
 	var zero int
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	p, err := mod.callWithRet(ctx, "Graph_close", v.getPtr())
 	if err != nil {
@@ -9694,6 +10502,9 @@ func (v *Graph) Close(ctx context.Context) (int, error) {
 
 func (v *Reader) Next(ctx context.Context) (*Graph, error) {
 	var zero *Graph
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	p, err := mod.callWithRet(ctx, "Reader_next", v.getPtr())
 	if err != nil {
@@ -9705,6 +10516,9 @@ func (v *Reader) Next(ctx context.Context) (*Graph, error) {
 }
 
 func (v *Reader) Close(ctx context.Context) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	if err := mod.call(ctx, "Reader_close", v.getPtr()); err != nil {
 		return err
@@ -9714,6 +10528,9 @@ func (v *Reader) Close(ctx context.Context) error {
 
 func (v *Graph) IsSimple(ctx context.Context) (int, error) {
 	var zero int
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	p, err := mod.callWithRet(ctx, "Graph_isSimple", v.getPtr())
 	if err != nil {
@@ -9725,6 +10542,9 @@ func (v *Graph) IsSimple(ctx context.Context) (int, error) {
 
 func (v *Graph) Node(ctx context.Context, _arg0 string, _arg1 int) (*Node, error) {
 	var zero *Node
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toStringWasmValue(ctx, _arg0)
 	if err != nil {
@@ -9746,6 +10566,9 @@ func (v *Graph) Node(ctx context.Context, _arg0 string, _arg1 int) (*Node, error
 
 func (v *Graph) IdNode(ctx context.Context, _arg0 uint64, _arg1 int) (*Node, error) {
 	var zero *Node
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toUint64WasmValue(ctx, _arg0)
 	if err != nil {
@@ -9766,6 +10589,9 @@ func (v *Graph) IdNode(ctx context.Context, _arg0 uint64, _arg1 int) (*Node, err
 
 func (v *Graph) SubNode(ctx context.Context, _arg0 *Node, _arg1 int) (*Node, error) {
 	var zero *Node
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
 	if err != nil {
@@ -9786,6 +10612,9 @@ func (v *Graph) SubNode(ctx context.Context, _arg0 *Node, _arg1 int) (*Node, err
 
 func (v *Graph) FirstNode(ctx context.Context) (*Node, error) {
 	var zero *Node
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	p, err := mod.callWithRet(ctx, "Graph_firstNode", v.getPtr())
 	if err != nil {
@@ -9798,6 +10627,9 @@ func (v *Graph) FirstNode(ctx context.Context) (*Node, error) {
 
 func (v *Graph) NextNode(ctx context.Context, _arg0 *Node) (*Node, error) {
 	var zero *Node
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
 	if err != nil {
@@ -9814,6 +10646,9 @@ func (v *Graph) NextNode(ctx context.Context, _arg0 *Node) (*Node, error) {
 
 func (v *Graph) LastNode(ctx context.Context) (*Node, error) {
 	var zero *Node
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	p, err := mod.callWithRet(ctx, "Graph_lastNode", v.getPtr())
 	if err != nil {
@@ -9826,6 +10661,9 @@ func (v *Graph) LastNode(ctx context.Context) (*Node, error) {
 
 func (v *Graph) PrevNode(ctx context.Context, _arg0 *Node) (*Node, error) {
 	var zero *Node
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
 	if err != nil {
@@ -9842,6 +10680,9 @@ func (v *Graph) PrevNode(ctx context.Context, _arg0 *Node) (*Node, error) {
 
 func (v *Node) Before(ctx context.Context, _arg0 *Node) (int, error) {
 	var zero int
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
 	if err != nil {
@@ -9857,6 +10698,9 @@ func (v *Node) Before(ctx context.Context, _arg0 *Node) (int, error) {
 
 func (v *Graph) Edge(ctx context.Context, _arg0 *Node, _arg1 *Node, _arg2 string, _arg3 int) (*Edge, error) {
 	var zero *Edge
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
 	if err != nil {
@@ -9886,6 +10730,9 @@ func (v *Graph) Edge(ctx context.Context, _arg0 *Node, _arg1 *Node, _arg2 string
 
 func (v *Edge) Head(ctx context.Context) (*Node, error) {
 	var zero *Node
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	p, err := mod.callWithRet(ctx, "Edge_head", v.getPtr())
 	if err != nil {
@@ -9898,6 +10745,9 @@ func (v *Edge) Head(ctx context.Context) (*Node, error) {
 
 func (v *Edge) Tail(ctx context.Context) (*Node, error) {
 	var zero *Node
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	p, err := mod.callWithRet(ctx, "Edge_tail", v.getPtr())
 	if err != nil {
@@ -9910,6 +10760,9 @@ func (v *Edge) Tail(ctx context.Context) (*Node, error) {
 
 func (v *Graph) IdEdge(ctx context.Context, _arg0 *Node, _arg1 *Node, _arg2 uint64, _arg3 int) (*Edge, error) {
 	var zero *Edge
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
 	if err != nil {
@@ -9938,6 +10791,9 @@ func (v *Graph) IdEdge(ctx context.Context, _arg0 *Node, _arg1 *Node, _arg2 uint
 
 func (v *Graph) SubEdge(ctx context.Context, _arg0 *Edge, _arg1 int) (*Edge, error) {
 	var zero *Edge
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
 	if err != nil {
@@ -9958,6 +10814,9 @@ func (v *Graph) SubEdge(ctx context.Context, _arg0 *Edge, _arg1 int) (*Edge, err
 
 func (v *Graph) FirstIn(ctx context.Context, _arg0 *Node) (*Edge, error) {
 	var zero *Edge
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
 	if err != nil {
@@ -9974,6 +10833,9 @@ func (v *Graph) FirstIn(ctx context.Context, _arg0 *Node) (*Edge, error) {
 
 func (v *Graph) NextIn(ctx context.Context, _arg0 *Edge) (*Edge, error) {
 	var zero *Edge
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
 	if err != nil {
@@ -9990,6 +10852,9 @@ func (v *Graph) NextIn(ctx context.Context, _arg0 *Edge) (*Edge, error) {
 
 func (v *Graph) FirstOut(ctx context.Context, _arg0 *Node) (*Edge, error) {
 	var zero *Edge
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
 	if err != nil {
@@ -10006,6 +10871,9 @@ func (v *Graph) FirstOut(ctx context.Context, _arg0 *Node) (*Edge, error) {
 
 func (v *Graph) NextOut(ctx context.Context, _arg0 *Edge) (*Edge, error) {
 	var zero *Edge
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
 	if err != nil {
@@ -10022,6 +10890,9 @@ func (v *Graph) NextOut(ctx context.Context, _arg0 *Edge) (*Edge, error) {
 
 func (v *Graph) FirstEdge(ctx context.Context, _arg0 *Node) (*Edge, error) {
 	var zero *Edge
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
 	if err != nil {
@@ -10038,6 +10909,9 @@ func (v *Graph) FirstEdge(ctx context.Context, _arg0 *Node) (*Edge, error) {
 
 func (v *Graph) NextEdge(ctx context.Context, _arg0 *Edge, _arg1 *Node) (*Edge, error) {
 	var zero *Edge
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
 	if err != nil {
@@ -10058,6 +10932,9 @@ func (v *Graph) NextEdge(ctx context.Context, _arg0 *Edge, _arg1 *Node) (*Edge, 
 
 func (v *Graph) Contains(ctx context.Context, _arg0 any) (int, error) {
 	var zero int
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toAnyWasmValue(ctx, _arg0)
 	if err != nil {
@@ -10073,6 +10950,9 @@ func (v *Graph) Contains(ctx context.Context, _arg0 any) (int, error) {
 
 func (v *Node) ReLabel(ctx context.Context, _arg0 string) (int, error) {
 	var zero int
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toStringWasmValue(ctx, _arg0)
 	if err != nil {
@@ -10089,6 +10969,9 @@ func (v *Node) ReLabel(ctx context.Context, _arg0 string) (int, error) {
 
 func (v *Graph) Delete(ctx context.Context, _arg0 any) (int, error) {
 	var zero int
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toAnyWasmValue(ctx, _arg0)
 	if err != nil {
@@ -10104,6 +10987,9 @@ func (v *Graph) Delete(ctx context.Context, _arg0 any) (int, error) {
 
 func (v *Graph) DeleteSubGraph(ctx context.Context, _arg0 *Graph) (int, error) {
 	var zero int
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
 	if err != nil {
@@ -10119,6 +11005,9 @@ func (v *Graph) DeleteSubGraph(ctx context.Context, _arg0 *Graph) (int, error) {
 
 func (v *Graph) DeleteNode(ctx context.Context, _arg0 *Node) (int, error) {
 	var zero int
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
 	if err != nil {
@@ -10134,6 +11023,9 @@ func (v *Graph) DeleteNode(ctx context.Context, _arg0 *Node) (int, error) {
 
 func (v *Graph) DeleteEdge(ctx context.Context, _arg0 *Edge) (int, error) {
 	var zero int
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
 	if err != nil {
@@ -10149,6 +11041,9 @@ func (v *Graph) DeleteEdge(ctx context.Context, _arg0 *Edge) (int, error) {
 
 func (v *Graph) Attr(ctx context.Context, _arg0 int, _arg1 string, _arg2 string) (*Sym, error) {
 	var zero *Sym
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toIntWasmValue(ctx, _arg0)
 	if err != nil {
@@ -10175,6 +11070,9 @@ func (v *Graph) Attr(ctx context.Context, _arg0 int, _arg1 string, _arg2 string)
 
 func (v *Graph) NextAttr(ctx context.Context, _arg0 int, _arg1 *Sym) (*Sym, error) {
 	var zero *Sym
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toIntWasmValue(ctx, _arg0)
 	if err != nil {
@@ -10195,6 +11093,9 @@ func (v *Graph) NextAttr(ctx context.Context, _arg0 int, _arg1 *Sym) (*Sym, erro
 
 func (v *Graph) SubGraph(ctx context.Context, _arg0 string, _arg1 int) (*Graph, error) {
 	var zero *Graph
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toStringWasmValue(ctx, _arg0)
 	if err != nil {
@@ -10216,6 +11117,9 @@ func (v *Graph) SubGraph(ctx context.Context, _arg0 string, _arg1 int) (*Graph, 
 
 func (v *Graph) IdSubGraph(ctx context.Context, _arg0 uint64) (*Graph, error) {
 	var zero *Graph
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toUint64WasmValue(ctx, _arg0)
 	if err != nil {
@@ -10232,6 +11136,9 @@ func (v *Graph) IdSubGraph(ctx context.Context, _arg0 uint64) (*Graph, error) {
 
 func (v *Graph) FirstSubGraph(ctx context.Context) (*Graph, error) {
 	var zero *Graph
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	p, err := mod.callWithRet(ctx, "Graph_firstSubGraph", v.getPtr())
 	if err != nil {
@@ -10244,6 +11151,9 @@ func (v *Graph) FirstSubGraph(ctx context.Context) (*Graph, error) {
 
 func (v *Graph) NextSubGraph(ctx context.Context) (*Graph, error) {
 	var zero *Graph
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	p, err := mod.callWithRet(ctx, "Graph_nextSubGraph", v.getPtr())
 	if err != nil {
@@ -10256,6 +11166,9 @@ func (v *Graph) NextSubGraph(ctx context.Context) (*Graph, error) {
 
 func (v *Graph) Parent(ctx context.Context) (*Graph, error) {
 	var zero *Graph
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	p, err := mod.callWithRet(ctx, "Graph_parent", v.getPtr())
 	if err != nil {
@@ -10268,6 +11181,9 @@ func (v *Graph) Parent(ctx context.Context) (*Graph, error) {
 
 func (v *Graph) NodeNum(ctx context.Context) (int, error) {
 	var zero int
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	p, err := mod.callWithRet(ctx, "Graph_nodeNum", v.getPtr())
 	if err != nil {
@@ -10279,6 +11195,9 @@ func (v *Graph) NodeNum(ctx context.Context) (int, error) {
 
 func (v *Graph) EdgeNum(ctx context.Context) (int, error) {
 	var zero int
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	p, err := mod.callWithRet(ctx, "Graph_edgeNum", v.getPtr())
 	if err != nil {
@@ -10290,6 +11209,9 @@ func (v *Graph) EdgeNum(ctx context.Context) (int, error) {
 
 func (v *Graph) SubGraphNum(ctx context.Context) (int, error) {
 	var zero int
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	p, err := mod.callWithRet(ctx, "Graph_subGraphNum", v.getPtr())
 	if err != nil {
@@ -10301,6 +11223,9 @@ func (v *Graph) SubGraphNum(ctx context.Context) (int, error) {
 
 func (v *Graph) Degree(ctx context.Context, _arg0 *Node, _arg1 int, _arg2 int) (int, error) {
 	var zero int
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
 	if err != nil {
@@ -10324,6 +11249,9 @@ func (v *Graph) Degree(ctx context.Context, _arg0 *Node, _arg1 int, _arg2 int) (
 
 func (v *Graph) CountUniqueEdges(ctx context.Context, _arg0 *Node, _arg1 int, _arg2 int) (int, error) {
 	var zero int
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
 	if err != nil {
@@ -10347,6 +11275,9 @@ func (v *Graph) CountUniqueEdges(ctx context.Context, _arg0 *Node, _arg1 int, _a
 
 func (v *Dict) Close(ctx context.Context) (int, error) {
 	var zero int
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	p, err := mod.callWithRet(ctx, "Dict_close", v.getPtr())
 	if err != nil {
@@ -10358,6 +11289,9 @@ func (v *Dict) Close(ctx context.Context) (int, error) {
 
 func (v *Dict) Method(ctx context.Context, _arg0 *DictMethod) (*DictMethod, error) {
 	var zero *DictMethod
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
 	if err != nil {
@@ -10374,6 +11308,9 @@ func (v *Dict) Method(ctx context.Context, _arg0 *DictMethod) (*DictMethod, erro
 
 func (v *Dict) Walk(ctx context.Context, _arg0 *CallbackFunc[func(context.Context, any, any) (int, error)], _arg1 any) (int, error) {
 	var zero int
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	if mod.lookupFuncMap.DictWalk == nil {
 		return zero, fmt.Errorf("%w: call Register_DictWalk first", ErrNotRegistered)
@@ -10397,6 +11334,9 @@ func (v *Dict) Walk(ctx context.Context, _arg0 *CallbackFunc[func(context.Contex
 
 func (v *Dict) Size(ctx context.Context) (int, error) {
 	var zero int
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	p, err := mod.callWithRet(ctx, "Dict_size", v.getPtr())
 	if err != nil {
@@ -10408,6 +11348,9 @@ func (v *Dict) Size(ctx context.Context) (int, error) {
 
 func (v *Dict) Stat(ctx context.Context, _arg0 *DictStat, _arg1 int) (int, error) {
 	var zero int
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
 	if err != nil {
@@ -10427,6 +11370,9 @@ func (v *Dict) Stat(ctx context.Context, _arg0 *DictStat, _arg1 int) (int, error
 
 func (v *Context) Layout(ctx context.Context, _arg0 *Graph, _arg1 string) (int, error) {
 	var zero int
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
 	if err != nil {
@@ -10447,6 +11393,9 @@ func (v *Context) Layout(ctx context.Context, _arg0 *Graph, _arg1 string) (int, 
 
 func (v *Context) Render(ctx context.Context, _arg0 *Graph, _arg1 string, _arg2 *File) (int, error) {
 	var zero int
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
 	if err != nil {
@@ -10471,6 +11420,9 @@ func (v *Context) Render(ctx context.Context, _arg0 *Graph, _arg1 string, _arg2 
 
 func (v *Context) RenderFilename(ctx context.Context, _arg0 *Graph, _arg1 string, _arg2 string) (int, error) {
 	var zero int
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
 	if err != nil {
@@ -10496,6 +11448,9 @@ func (v *Context) RenderFilename(ctx context.Context, _arg0 *Graph, _arg1 string
 
 func (v *Context) RenderData(ctx context.Context, _arg0 *Graph, _arg1 string, _arg2 *string, _arg3 *uint) (int, error) {
 	var zero int
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
 	if err != nil {
@@ -10545,6 +11500,9 @@ func (v *Context) RenderData(ctx context.Context, _arg0 *Graph, _arg1 string, _a
 
 func (v *Context) FreeContext(ctx context.Context) (int, error) {
 	var zero int
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	p, err := mod.callWithRet(ctx, "Context_freeContext", v.getPtr())
 	if err != nil {
@@ -10556,6 +11514,9 @@ func (v *Context) FreeContext(ctx context.Context) (int, error) {
 
 func (v *Context) FreeLayout(ctx context.Context, _arg0 *Graph) (int, error) {
 	var zero int
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
 	if err != nil {
@@ -10571,6 +11532,9 @@ func (v *Context) FreeLayout(ctx context.Context, _arg0 *Graph) (int, error) {
 
 func (v *Context) Clone(ctx context.Context) (*Context, error) {
 	var zero *Context
+	if v.getPtr() == 0 {
+		return zero, ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	p, err := mod.callWithRet(ctx, "Context_clone", v.getPtr())
 	if err != nil {
@@ -10582,6 +11546,9 @@ func (v *Context) Clone(ctx context.Context) (*Context, error) {
 }
 
 func (v *Context) FreeClonedContext(ctx context.Context) error {
+	if v.getPtr() == 0 {
+		return ErrNoObject
+	}
 	ctx = v.callContext(ctx)
 	if err := mod.call(ctx, "Context_freeClonedContext", v.getPtr()); err != nil {
 		return err

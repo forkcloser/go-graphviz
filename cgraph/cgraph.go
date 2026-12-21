@@ -48,9 +48,19 @@ func (g *Graph) CopyAttr(t *Graph) error {
 	})
 }
 
+// read is what a getter with no error to return makes of a read: the value,
+// and "" for an attribute that is not there or a module that cannot be
+// read. A handle with no object behind it panics, as a nil one does.
+func read(value string, err error) string {
+	if errors.Is(err, ErrNotAnObject) {
+		panic(err)
+	}
+
+	return value
+}
+
 func (g *Graph) GetStr(name string) string {
-	v, _ := wasm.GetStr(context.Background(), g.wasm, name)
-	return v
+	return read(wasm.GetStr(context.Background(), g.wasm, name))
 }
 
 func (g *Graph) SymbolName(sym *Symbol) (string, error) {
@@ -100,6 +110,10 @@ func (g *Graph) SafeSetHTML(name, value, def string) error {
 // ErrInProgress.
 func (g *Graph) Close() error {
 	self := g.wasm
+	if wasm.WasmPtr(self) == 0 {
+		return ErrNotAnObject
+	}
+
 	root := self.GetRoot()
 	isRoot := wasm.WasmPtr(root) == wasm.WasmPtr(self)
 
@@ -113,9 +127,7 @@ func (g *Graph) Close() error {
 			if laidOut {
 				return 0, ErrLaidOut
 			}
-		}
-
-		if isRoot {
+		} else {
 			if wasm.BusyWith(wasm.WasmPtr(self)) {
 				return 0, ErrInProgress
 			}
@@ -702,8 +714,7 @@ func (n *Node) CopyAttr(t *Node) error {
 }
 
 func (n *Node) GetStr(name string) string {
-	v, _ := wasm.GetStr(context.Background(), n.wasm, name)
-	return v
+	return read(wasm.GetStr(context.Background(), n.wasm, name))
 }
 
 func (n *Node) SymbolName(sym *Symbol) (string, error) {
@@ -812,8 +823,7 @@ func (e *Edge) CopyAttr(t *Edge) error {
 }
 
 func (e *Edge) GetStr(name string) string {
-	v, _ := wasm.GetStr(context.Background(), e.wasm, name)
-	return v
+	return read(wasm.GetStr(context.Background(), e.wasm, name))
 }
 
 func (e *Edge) SymbolName(sym *Symbol) (string, error) {
@@ -1189,8 +1199,11 @@ var ErrGraphviz = errors.New("graphviz")
 // ErrNotAnObject is returned by a call that takes a graph, a node or an edge
 // as any value, for a value that is none of them: a nil one, and a handle
 // with no object behind it, included. The gvc package returns it for such a
-// graph given to its Layout or to a render.
-var ErrNotAnObject = errors.New("not a graph, a node or an edge")
+// graph given to its Layout or to a render. It is also what every method of
+// a handle with no object behind it returns, one a program made with new:
+// the module is not asked. A method with no error to return (a getter, a
+// setter that chains) panics with it, as a method of a nil handle panics.
+var ErrNotAnObject = wasm.ErrNoObject
 
 // ErrNotInGraph is returned by Delete for an object the graph does not have.
 var ErrNotInGraph = errors.New("the graph does not have it")

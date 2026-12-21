@@ -855,7 +855,26 @@ func (v *Context) RenderOutput(ctx context.Context, graph *Graph, format string)
 // default of that kind (AGRAPH, AGNODE or AGEDGE). A kind Graphviz does not
 // know traps in the module, and the binding's own error carries that.
 func SetDefaultAttr(ctx context.Context, kind int, name, value string) error {
-	_, err := (&Graph{}).Attr(ctx, kind, name, value)
+	// The null graph is no handle's: a method of a handle with no object
+	// is ErrNoObject, so the bridge is called here with the address itself.
+	kindArg, err := mod.toIntWasmValue(ctx, kind)
+	if err != nil {
+		return err
+	}
+
+	nameArg, err := mod.toStringWasmValue(ctx, name)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = mod.free(ctx, nameArg) }()
+
+	valueArg, err := mod.toStringWasmValue(ctx, value)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = mod.free(ctx, valueArg) }()
+
+	_, err = mod.callWithRet(ctx, "Graph_attr", 0, kindArg, nameArg, valueArg)
 
 	return err
 }
@@ -921,3 +940,8 @@ var ErrNotRegistered = errors.New("callback lookup function not registered")
 // maxAllocation is the largest size malloc can be asked for: the module's
 // addresses are 32 bits.
 const maxAllocation = 1<<32 - 1
+
+// ErrNoObject is returned by a method of a handle that has no object in the
+// module behind it: one nothing in this package made. The module is not
+// entered, which would be with a null pointer.
+var ErrNoObject = errors.New("not a Graphviz object")

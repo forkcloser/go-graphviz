@@ -48,7 +48,9 @@ func TestNotRegistered(t *testing.T) {
 
 	cb := CreateCallbackFunc(func(context.Context, any, any) (int, error) { return 0, nil }, 1)
 
-	_, err := (&Dict{}).Walk(t.Context(), cb, nil)
+	// The dictionary is no object of the module's, which is not reached:
+	// with no address at all the answer would be ErrNoObject.
+	_, err := (&Dict{ptr: 1}).Walk(t.Context(), cb, nil)
 	if !errors.Is(err, ErrNotRegistered) {
 		t.Fatalf("Walk without Register_DictWalk = %v; want ErrNotRegistered", err)
 	}
