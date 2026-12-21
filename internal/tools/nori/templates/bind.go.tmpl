@@ -35,7 +35,8 @@ type WasmModule struct {
 	lock reentrantLock
 	// initErr is why the module could not be loaded, nil when it was. A
 	// failed load leaves mod without an instance; every call and memory
-	// access returns this error instead of panicking at import.
+	// access returns ErrNotLoaded and this error instead of panicking at
+	// import.
 	initErr error
 	// trapped is the trap that ended the module, nil while it has not
 	// trapped. Every call after it returns this error without entering
@@ -131,9 +132,7 @@ func CreateCallbackFunc[T any](cb T, funcID uint64) *CallbackFunc[T] {
 
 func init() {
 	mod = newWasmModule()
-	if err := mod.load(context.Background(), wasmFile); err != nil {
-		mod.initErr = fmt.Errorf("loading the Graphviz WebAssembly module: %w", err)
-	}
+	mod.initErr = mod.load(context.Background(), wasmFile)
 }
 
 // newWasmModule is a module with its registries and no instance yet.
@@ -408,10 +407,11 @@ func RegisteredCallbacks() int {
 	return n
 }
 
-// unavailable is the error for a call into a module that is not loaded.
+// unavailable is the error for a call into a module that is not loaded:
+// ErrNotLoaded, and why the load failed.
 func (m *WasmModule) unavailable() error {
 	if m.initErr != nil {
-		return m.initErr
+		return fmt.Errorf("%w: %w", ErrNotLoaded, m.initErr)
 	}
 	return ErrNotLoaded
 }

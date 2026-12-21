@@ -6,9 +6,9 @@ import "context"
 // import, for tests of a load that fails.
 func LoadModule(ctx context.Context, blob []byte) (*WasmModule, error) {
 	m := newWasmModule()
-	err := m.load(ctx, blob)
+	m.initErr = m.load(ctx, blob)
 
-	return m, err
+	return m, m.initErr
 }
 
 // Trap makes the package's module trap, for tests of what follows one: a
