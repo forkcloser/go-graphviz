@@ -56,7 +56,7 @@ var (
 )
 
 // The kinds of object an attribute is declared for.
-var (
+const (
 	GRAPH   = cgraph.GRAPH
 	NODE    = cgraph.NODE
 	EDGE    = cgraph.EDGE
@@ -71,6 +71,7 @@ var (
 	ErrLaidOut     = cgraph.ErrLaidOut
 	ErrNotAnObject = cgraph.ErrNotAnObject
 	ErrNotInGraph  = cgraph.ErrNotInGraph
+	ErrUnknownKind = cgraph.ErrUnknownKind
 	ErrInProgress  = cgraph.ErrInProgress
 )
 

@@ -619,8 +619,20 @@ func forget(object any) {
 	}
 }
 
-func (g *Graph) Attr(kind int, name, value string) (*Symbol, error) {
-	res, err := g.wasm.Attr(context.Background(), kind, name, value)
+// Attr declares the attribute of that name for that kind of object, with
+// value as its default, and returns it; one that is declared already takes
+// value as its default. A kind that is none of the five is ErrUnknownKind.
+func (g *Graph) Attr(kind ObjectTag, name, value string) (*Symbol, error) {
+	self := g.wasm
+	if wasm.Absent(self) {
+		return nil, ErrNotAnObject
+	}
+
+	if !kind.known() {
+		return nil, fmt.Errorf("%w: %d", ErrUnknownKind, int(kind))
+	}
+
+	res, err := self.Attr(context.Background(), int(kind), name, value)
 	if err != nil {
 		return nil, err
 	}
@@ -629,9 +641,19 @@ func (g *Graph) Attr(kind int, name, value string) (*Symbol, error) {
 }
 
 // NextAttr returns the attribute declared after attr for that kind of
-// object, the first one for a nil attr, and nil after the last.
-func (g *Graph) NextAttr(kind int, attr *Symbol) (*Symbol, error) {
-	res, err := g.wasm.NextAttr(context.Background(), kind, attr.getWasm())
+// object, the first one for a nil attr, and nil after the last. A kind that
+// is none of the five is ErrUnknownKind.
+func (g *Graph) NextAttr(kind ObjectTag, attr *Symbol) (*Symbol, error) {
+	self := g.wasm
+	if wasm.Absent(self) {
+		return nil, ErrNotAnObject
+	}
+
+	if !kind.known() {
+		return nil, fmt.Errorf("%w: %d", ErrUnknownKind, int(kind))
+	}
+
+	res, err := self.NextAttr(context.Background(), int(kind), attr.getWasm())
 	if err != nil {
 		return nil, err
 	}
@@ -1003,8 +1025,10 @@ func (s *Symbol) ID() int {
 	return int(s.wasm.GetId())
 }
 
-func (s *Symbol) Kind() uint {
-	return uint(s.wasm.GetKind())
+// Kind is the kind the attribute was declared for: one declared for INEDGE
+// says INEDGE, and is an attribute of every edge as one declared for EDGE.
+func (s *Symbol) Kind() ObjectTag {
+	return ObjectTag(s.wasm.GetKind())
 }
 
 func (s *Symbol) getWasm() *wasm.Sym {
@@ -1218,15 +1242,30 @@ func Open(name string, desc *Desc) (*Graph, error) {
 	return toGraph(graph), nil
 }
 
+// ObjectTag is a kind of object: what Attr declares an attribute for, and
+// NextAttr lists them for.
 type ObjectTag int
 
-var (
-	GRAPH   ObjectTag = ObjectTag(wasm.GRAPH)
-	NODE    ObjectTag = ObjectTag(wasm.NODE)
-	OUTEDGE ObjectTag = ObjectTag(wasm.OUT_EDGE)
-	INEDGE  ObjectTag = ObjectTag(wasm.IN_EDGE)
-	EDGE    ObjectTag = ObjectTag(wasm.EDGE)
+// The kinds of object, numbered as Graphviz numbers them. An edge has one
+// set of attributes whichever end it is read from: EDGE is OUTEDGE, and
+// INEDGE names the same attributes.
+const (
+	GRAPH   ObjectTag = 0
+	NODE    ObjectTag = 1
+	OUTEDGE ObjectTag = 2
+	INEDGE  ObjectTag = 3
+	EDGE              = OUTEDGE
 )
+
+// known says that the kind is one of Graphviz's, which reads a dictionary
+// for any other without asking whether there is one.
+func (k ObjectTag) known() bool {
+	return k >= GRAPH && k <= INEDGE
+}
+
+// ErrUnknownKind is returned by Attr and NextAttr for a kind of object that
+// is none of GRAPH, NODE, EDGE, OUTEDGE and INEDGE.
+var ErrUnknownKind = errors.New("no such kind of object")
 
 // Canon returns s in the form the DOT writer would print it: quoted and
 // escaped as needed, or wrapped in angle brackets when html is non-zero.

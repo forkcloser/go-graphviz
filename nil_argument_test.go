@@ -102,7 +102,7 @@ func liveObjects(t *testing.T, graph *cgraph.Graph) (present map[reflect.Type]re
 		t.Fatalf("the edge: %v, %v", edge, err)
 	}
 
-	symbol, err := graph.NextAttr(int(cgraph.NODE), nil)
+	symbol, err := graph.NextAttr(cgraph.NODE, nil)
 	if err != nil || symbol == nil {
 		t.Fatalf("the symbol: %v, %v", symbol, err)
 	}
