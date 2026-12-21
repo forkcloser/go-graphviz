@@ -62,6 +62,7 @@ type Type struct {
 	Const           bool
 	Addr            bool
 	IsFuncBasePtr   bool
+	Nullable        bool
 	IsRepeated      bool
 	ArrayNum        uint64
 	ArgArrayNum     uint64
@@ -660,12 +661,16 @@ func (r *Resolver) resolveType(pkgName string, def *nori.Type) (*Type, error) {
 	if def.ArrayNumArg != nil {
 		isRepeated = true
 	}
+	if def.GetNullable() && (typeKind != nori.TypeKind_STRUCT || def.GetPointer() != 1 || isRepeated) {
+		return nil, fmt.Errorf("%w: nullable is for a pointer to one struct, not %v", errSchema, typeKind)
+	}
 	return &Type{
 		Kind:            typeKind,
 		Ref:             ref,
 		Const:           def.GetConst(),
 		Addr:            def.GetAddr(),
 		IsFuncBasePtr:   def.GetFuncbaseptr(),
+		Nullable:        def.GetNullable(),
 		IsRepeated:      isRepeated,
 		ArrayNum:        def.GetArrayNum(),
 		ArgArrayNum:     def.GetArrayNumArg(),

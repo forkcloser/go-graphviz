@@ -3240,8 +3240,24 @@ func (m *WasmModule) toStringSlice(ctx context.Context, v []uint64) ([]string, e
 	return ret, nil
 }
 
+// toObjectWasmValue is the address of an object a C function reads without
+// asking whether it is there.
 func (m *WasmModule) toObjectWasmValue(_ context.Context, v wasmStruct) (uint64, error) {
+	if v.absent() {
+		return 0, ErrNoObject
+	}
 	return v.getPtr(), nil
+}
+
+// toNullableObjectWasmValue is NULL for no handle and for an empty one, where
+// C takes NULL. A handle whose object was freed still holds an address, and
+// is refused.
+func (m *WasmModule) toNullableObjectWasmValue(_ context.Context, v wasmStruct) (uint64, error) {
+	ptr := v.getPtr()
+	if ptr != 0 && v.absent() {
+		return 0, ErrNoObject
+	}
+	return ptr, nil
 }
 
 func (m *WasmModule) toAnyWasmValue(_ context.Context, v any) (uint64, error) {
@@ -3430,11 +3446,18 @@ func (m *WasmModule) toStringWasmValue(ctx context.Context, s string) (uint64, e
 }
 
 func (m *WasmModule) toObjectArrayWasmValue(ctx context.Context, v any) (uint64, error) {
+	rv := reflect.ValueOf(v)
+	// Before anything is allocated. An element with no object behind it is
+	// a NULL in the array, which C copies from or takes for the end.
+	for i := 0; i < rv.Len(); i++ {
+		if rv.Index(i).Interface().(wasmStruct).absent() {
+			return 0, ErrNoObject
+		}
+	}
 	ret, err := m.malloc(ctx, 4+4) // GoSlice
 	if err != nil {
 		return 0, err
 	}
-	rv := reflect.ValueOf(v)
 	if err := m.writeU32(ctx, ret, uint32(rv.Len())); err != nil {
 		return 0, err
 	}
@@ -3811,7 +3834,7 @@ func (v *Node) SetRoot(_arg *Graph) error {
 		return ErrNoObject
 	}
 	ctx := v.callContext(context.Background())
-	arg, err := mod.toObjectWasmValue(ctx, _arg)
+	arg, err := mod.toNullableObjectWasmValue(ctx, _arg)
 	if err != nil {
 		return err
 	}
@@ -4289,7 +4312,7 @@ func (v *ClientDiscipline) SetId(_arg *IDAllocator) error {
 		return ErrNoObject
 	}
 	ctx := v.callContext(context.Background())
-	arg, err := mod.toObjectWasmValue(ctx, _arg)
+	arg, err := mod.toNullableObjectWasmValue(ctx, _arg)
 	if err != nil {
 		return err
 	}
@@ -4393,7 +4416,7 @@ func (v *Graph) SetParent(_arg *Graph) error {
 		return ErrNoObject
 	}
 	ctx := v.callContext(context.Background())
-	arg, err := mod.toObjectWasmValue(ctx, _arg)
+	arg, err := mod.toNullableObjectWasmValue(ctx, _arg)
 	if err != nil {
 		return err
 	}
@@ -4427,7 +4450,7 @@ func (v *Graph) SetRoot(_arg *Graph) error {
 		return ErrNoObject
 	}
 	ctx := v.callContext(context.Background())
-	arg, err := mod.toObjectWasmValue(ctx, _arg)
+	arg, err := mod.toNullableObjectWasmValue(ctx, _arg)
 	if err != nil {
 		return err
 	}
@@ -5537,7 +5560,7 @@ func (v *PluginAvailable) SetPackage(_arg *PluginPackage) error {
 		return ErrNoObject
 	}
 	ctx := v.callContext(context.Background())
-	arg, err := mod.toObjectWasmValue(ctx, _arg)
+	arg, err := mod.toNullableObjectWasmValue(ctx, _arg)
 	if err != nil {
 		return err
 	}
@@ -5571,7 +5594,7 @@ func (v *PluginAvailable) SetTypeptr(_arg *PluginInstalled) error {
 		return ErrNoObject
 	}
 	ctx := v.callContext(context.Background())
-	arg, err := mod.toObjectWasmValue(ctx, _arg)
+	arg, err := mod.toNullableObjectWasmValue(ctx, _arg)
 	if err != nil {
 		return err
 	}
@@ -5817,7 +5840,7 @@ func (v *SymList) SetAddress(_arg *PluginLibrary) error {
 		return ErrNoObject
 	}
 	ctx := v.callContext(context.Background())
-	arg, err := mod.toObjectWasmValue(ctx, _arg)
+	arg, err := mod.toNullableObjectWasmValue(ctx, _arg)
 	if err != nil {
 		return err
 	}
@@ -6426,7 +6449,7 @@ func (v *ObjectState) SetParent(_arg *ObjectState) error {
 		return ErrNoObject
 	}
 	ctx := v.callContext(context.Background())
-	arg, err := mod.toObjectWasmValue(ctx, _arg)
+	arg, err := mod.toNullableObjectWasmValue(ctx, _arg)
 	if err != nil {
 		return err
 	}
@@ -6493,7 +6516,7 @@ func (v *ObjectState) SetG(_arg *Graph) error {
 		return ErrNoObject
 	}
 	ctx := v.callContext(context.Background())
-	arg, err := mod.toObjectWasmValue(ctx, _arg)
+	arg, err := mod.toNullableObjectWasmValue(ctx, _arg)
 	if err != nil {
 		return err
 	}
@@ -6527,7 +6550,7 @@ func (v *ObjectState) SetN(_arg *Node) error {
 		return ErrNoObject
 	}
 	ctx := v.callContext(context.Background())
-	arg, err := mod.toObjectWasmValue(ctx, _arg)
+	arg, err := mod.toNullableObjectWasmValue(ctx, _arg)
 	if err != nil {
 		return err
 	}
@@ -6561,7 +6584,7 @@ func (v *ObjectState) SetE(_arg *Edge) error {
 		return ErrNoObject
 	}
 	ctx := v.callContext(context.Background())
-	arg, err := mod.toObjectWasmValue(ctx, _arg)
+	arg, err := mod.toNullableObjectWasmValue(ctx, _arg)
 	if err != nil {
 		return err
 	}
@@ -6966,7 +6989,7 @@ func (v *Job) SetGvc(_arg *Context) error {
 		return ErrNoObject
 	}
 	ctx := v.callContext(context.Background())
-	arg, err := mod.toObjectWasmValue(ctx, _arg)
+	arg, err := mod.toNullableObjectWasmValue(ctx, _arg)
 	if err != nil {
 		return err
 	}
@@ -7000,7 +7023,7 @@ func (v *Job) SetObj(_arg *ObjectState) error {
 		return ErrNoObject
 	}
 	ctx := v.callContext(context.Background())
-	arg, err := mod.toObjectWasmValue(ctx, _arg)
+	arg, err := mod.toNullableObjectWasmValue(ctx, _arg)
 	if err != nil {
 		return err
 	}
@@ -8922,7 +8945,7 @@ func (v *TextFont) SetPostscriptAlias(_arg *PostscriptAlias) error {
 		return ErrNoObject
 	}
 	ctx := v.callContext(context.Background())
-	arg, err := mod.toObjectWasmValue(ctx, _arg)
+	arg, err := mod.toNullableObjectWasmValue(ctx, _arg)
 	if err != nil {
 		return err
 	}
@@ -9161,7 +9184,7 @@ func (v *Textspan) SetFont(_arg *TextFont) error {
 		return ErrNoObject
 	}
 	ctx := v.callContext(context.Background())
-	arg, err := mod.toObjectWasmValue(ctx, _arg)
+	arg, err := mod.toNullableObjectWasmValue(ctx, _arg)
 	if err != nil {
 		return err
 	}
@@ -11841,7 +11864,7 @@ func (v *Graph) NextAttr(ctx context.Context, _arg0 int, _arg1 *Sym) (*Sym, erro
 	if err != nil {
 		return zero, err
 	}
-	arg1, err := mod.toObjectWasmValue(ctx, _arg1)
+	arg1, err := mod.toNullableObjectWasmValue(ctx, _arg1)
 	if err != nil {
 		return zero, err
 	}
@@ -12056,7 +12079,7 @@ func (v *Dict) Method(ctx context.Context, _arg0 *DictMethod) (*DictMethod, erro
 		return zero, ErrNoObject
 	}
 	ctx = v.callContext(ctx)
-	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
+	arg0, err := mod.toNullableObjectWasmValue(ctx, _arg0)
 	if err != nil {
 		return zero, err
 	}
@@ -12169,7 +12192,7 @@ func (v *Context) Render(ctx context.Context, _arg0 *Graph, _arg1 string, _arg2 
 		return zero, err
 	}
 	defer mod.free(ctx, arg1)
-	arg2, err := mod.toObjectWasmValue(ctx, _arg2)
+	arg2, err := mod.toNullableObjectWasmValue(ctx, _arg2)
 	if err != nil {
 		return zero, err
 	}
@@ -12330,7 +12353,7 @@ func Open(ctx context.Context, _arg0 string, _arg1 *GraphDescriptor, _arg2 *Clie
 	if err != nil {
 		return zero, err
 	}
-	arg2, err := mod.toObjectWasmValue(ctx, _arg2)
+	arg2, err := mod.toNullableObjectWasmValue(ctx, _arg2)
 	if err != nil {
 		return zero, err
 	}
@@ -12349,7 +12372,7 @@ func Read(ctx context.Context, _arg0 string, _arg1 *ClientDiscipline) (*Graph, e
 		return zero, err
 	}
 	defer mod.free(ctx, arg0)
-	arg1, err := mod.toObjectWasmValue(ctx, _arg1)
+	arg1, err := mod.toNullableObjectWasmValue(ctx, _arg1)
 	if err != nil {
 		return zero, err
 	}

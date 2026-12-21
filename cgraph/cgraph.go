@@ -600,6 +600,8 @@ func (g *Graph) Attr(kind int, name, value string) (*Symbol, error) {
 	return toSymbol(res), nil
 }
 
+// NextAttr returns the attribute declared after attr for that kind of
+// object, the first one for a nil attr, and nil after the last.
 func (g *Graph) NextAttr(kind int, attr *Symbol) (*Symbol, error) {
 	res, err := g.wasm.NextAttr(context.Background(), kind, attr.getWasm())
 	if err != nil {
@@ -1146,7 +1148,8 @@ func ParseFile(path string) (*Graph, error) {
 }
 
 // Open makes a new, empty graph of the given name and kind (Directed,
-// StrictDirected, UnDirected or StrictUnDirected).
+// StrictDirected, UnDirected or StrictUnDirected). A nil kind is
+// ErrNotAnObject.
 func Open(name string, desc *Desc) (*Graph, error) {
 	if errInit != nil {
 		return nil, errInit
@@ -1272,7 +1275,9 @@ var ErrGraphviz = errors.New("graphviz")
 // a handle with no object behind it returns, one a program made with new, or
 // one whose object is gone, closed or deleted: the module is not asked. A
 // method with no error to return (a getter, a setter that chains) panics
-// with it, as a method of a nil handle panics.
+// with it, as a method of a nil handle panics. A method given such a graph,
+// node, edge or symbol to work on returns it too; NextAttr alone takes no
+// symbol, to start from the first.
 var ErrNotAnObject = wasm.ErrNoObject
 
 // ErrNotInGraph is returned by Delete for an object the graph does not have.

@@ -99,6 +99,12 @@ message Type {
   // It is used to specify those arguments.
   // When using funcptr, you must specify funcbaseptr for one of the arguments.
   bool funcbaseptr = 10;
+
+  // nullable is true for a pointer to a struct the C function takes as
+  // NULL too: a discipline left to its default, an iteration started from
+  // nothing. Go refuses no object for any other struct argument, which the
+  // C function would read without asking whether it is there.
+  bool nullable = 11;
 }
 
 message EnumRule {

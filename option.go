@@ -8,6 +8,8 @@ func WithName(name string) GraphOption {
 	}
 }
 
+// WithDirectedType sets the kind of the graph that Graph makes. With a nil
+// kind, Graph returns ErrNotAnObject.
 func WithDirectedType(desc *GraphDescriptor) GraphOption {
 	return func(g *Graphviz) {
 		g.dir = desc

@@ -121,7 +121,27 @@ func (v *GoValue) GoInterfaceType() string {
 	return v.toIfaceTypeText(v.typ)
 }
 
+// WasmTypeConverter names the conversion of an argument. A struct goes
+// through the one that refuses no object, unless the schema says the C
+// function takes NULL there.
 func (v *GoValue) WasmTypeConverter() string {
+	return v.wasmTypeConverter(v.typ.Nullable)
+}
+
+// FieldWasmTypeConverter names the conversion of a value written to a field.
+// A pointer field holds NULL like any other address; a struct held by value
+// is copied from the object given, which has to be there.
+func (v *GoValue) FieldWasmTypeConverter() string {
+	return v.wasmTypeConverter(v.typ.Pointer > 0)
+}
+
+// ReturnWasmTypeConverter names the conversion of what a Go callback returns
+// to C, where no object is NULL.
+func (v *GoValue) ReturnWasmTypeConverter() string {
+	return v.wasmTypeConverter(true)
+}
+
+func (v *GoValue) wasmTypeConverter(nullable bool) string {
 	if isGoPtrValue(v.typ) {
 		return "mod.toPtrWasmValue"
 	}
@@ -129,6 +149,9 @@ func (v *GoValue) WasmTypeConverter() string {
 	switch v.typ.Kind {
 	case nori.TypeKind_STRUCT:
 		typeName = "mod.toObject"
+		if nullable && !v.typ.IsRepeated {
+			typeName = "mod.toNullableObject"
+		}
 	case nori.TypeKind_INT, nori.TypeKind_ENUM:
 		typeName = "mod.toInt"
 	case nori.TypeKind_INT32:

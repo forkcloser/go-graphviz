@@ -263,7 +263,7 @@ func (m *WasmModule) loadWith(ctx context.Context, blob []byte, cache wazero.Com
 				ret, err := fn(ctx, {{- range .Args}}arg{{ .Index }},{{- end }})
 				if err != nil {
 					mod.failCallback(err)
-				} else if value, err := {{ .Return.Value.WasmTypeConverter }}(ctx, ret); err != nil {
+				} else if value, err := {{ .Return.Value.ReturnWasmTypeConverter }}(ctx, ret); err != nil {
 					mod.failCallback(err)
 				} else {
 					result = value
@@ -914,8 +914,24 @@ func (m *WasmModule) toStringSlice(ctx context.Context, v []uint64) ([]string, e
 	return ret, nil
 }
 
+// toObjectWasmValue is the address of an object a C function reads without
+// asking whether it is there.
 func (m *WasmModule) toObjectWasmValue(_ context.Context, v wasmStruct) (uint64, error) {
+	if v.absent() {
+		return 0, ErrNoObject
+	}
 	return v.getPtr(), nil
+}
+
+// toNullableObjectWasmValue is NULL for no handle and for an empty one, where
+// C takes NULL. A handle whose object was freed still holds an address, and
+// is refused.
+func (m *WasmModule) toNullableObjectWasmValue(_ context.Context, v wasmStruct) (uint64, error) {
+	ptr := v.getPtr()
+	if ptr != 0 && v.absent() {
+		return 0, ErrNoObject
+	}
+	return ptr, nil
 }
 
 func (m *WasmModule) toAnyWasmValue(_ context.Context, v any) (uint64, error) {
@@ -1106,11 +1122,18 @@ func (m *WasmModule) toStringWasmValue(ctx context.Context, s string) (uint64, e
 }
 
 func (m *WasmModule) toObjectArrayWasmValue(ctx context.Context, v any) (uint64, error) {
+	rv := reflect.ValueOf(v)
+	// Before anything is allocated. An element with no object behind it is
+	// a NULL in the array, which C copies from or takes for the end.
+	for i := 0; i < rv.Len(); i++ {
+		if rv.Index(i).Interface().(wasmStruct).absent() {
+			return 0, ErrNoObject
+		}
+	}
 	ret, err := m.malloc(ctx, 4+4) // GoSlice
 	if err != nil {
 		return 0, err
 	}
-	rv := reflect.ValueOf(v)
 	if err := m.writeU32(ctx, ret, uint32(rv.Len())); err != nil {
 		return 0, err
 	}
@@ -1227,7 +1250,7 @@ func (v *{{ $msgName }}) Set{{ .GoName }}(_arg {{ .Value.GoType }}) error {
 		return ErrNoObject
 	}
 	ctx := v.callContext(context.Background())
-	arg, err := {{ .Value.WasmTypeConverter }}(ctx, _arg)
+	arg, err := {{ .Value.FieldWasmTypeConverter }}(ctx, _arg)
 	if err != nil {
 		return err
 	}
