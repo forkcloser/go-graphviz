@@ -3276,6 +3276,34 @@ func (m *WasmModule) toPtrWasmValue(ctx context.Context, _ any) (uint64, error) 
 type wasmStruct interface {
 	getPtr() uint64
 	absent() bool
+	getLife() *life
+}
+
+// ErrNotInGraph is the error of a call given an object the graph it is on
+// does not have. The generated calls return it for a graph, a node, an edge
+// or an attribute that was read through another root graph than the object
+// the call is on: Graphviz reads such an argument as belonging to that
+// object's root, without asking.
+var ErrNotInGraph = errors.New("the graph does not have it")
+
+// elsewhere says that object was read through another root graph than the
+// one whose handles share l. A handle read through no graph, such as one a
+// callback is handed, is not told from that root's.
+func elsewhere(l *life, object wasmStruct) bool {
+	other := object.getLife()
+
+	return l != nil && other != nil && other != l
+}
+
+// lifeOf is the life of the root graph object was read through, and nil
+// for what is no handle.
+func lifeOf(object any) *life {
+	handle, isHandle := object.(wasmStruct)
+	if !isHandle {
+		return nil
+	}
+
+	return handle.getLife()
 }
 
 type numberType interface {
@@ -3515,6 +3543,14 @@ func (v *Record) withLife(l *life) *Record {
 	return v
 }
 
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *Record) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
+}
+
 // absent says that the handle has no object behind it: none was ever
 // there, or the graph it was read through is closed.
 func (v *Record) absent() bool {
@@ -3621,6 +3657,14 @@ func (v *Tag) withLife(l *life) *Tag {
 	return v
 }
 
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *Tag) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
+}
+
 // absent says that the handle has no object behind it: none was ever
 // there, or the graph it was read through is closed.
 func (v *Tag) absent() bool {
@@ -3724,6 +3768,14 @@ func (v *SubNode) withLife(l *life) *SubNode {
 	return v
 }
 
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *SubNode) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
+}
+
 // absent says that the handle has no object behind it: none was ever
 // there, or the graph it was read through is closed.
 func (v *SubNode) absent() bool {
@@ -3793,6 +3845,14 @@ func (v *Node) withLife(l *life) *Node {
 		v.life = l
 	}
 	return v
+}
+
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *Node) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
 }
 
 // absent says that the handle has no object behind it: none was ever
@@ -3899,6 +3959,14 @@ func (v *Edge) withLife(l *life) *Edge {
 	return v
 }
 
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *Edge) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
+}
+
 // absent says that the handle has no object behind it: none was ever
 // there, or the graph it was read through is closed.
 func (v *Edge) absent() bool {
@@ -3968,6 +4036,14 @@ func (v *GraphDescriptor) withLife(l *life) *GraphDescriptor {
 		v.life = l
 	}
 	return v
+}
+
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *GraphDescriptor) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
 }
 
 // absent says that the handle has no object behind it: none was ever
@@ -4139,6 +4215,14 @@ func (v *IDAllocator) withLife(l *life) *IDAllocator {
 	return v
 }
 
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *IDAllocator) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
+}
+
 // absent says that the handle has no object behind it: none was ever
 // there, or the graph it was read through is closed.
 func (v *IDAllocator) absent() bool {
@@ -4210,6 +4294,14 @@ func (v *Reader) withLife(l *life) *Reader {
 	return v
 }
 
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *Reader) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
+}
+
 // absent says that the handle has no object behind it: none was ever
 // there, or the graph it was read through is closed.
 func (v *Reader) absent() bool {
@@ -4271,6 +4363,14 @@ func (v *ClientDiscipline) withLife(l *life) *ClientDiscipline {
 		v.life = l
 	}
 	return v
+}
+
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *ClientDiscipline) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
 }
 
 // absent says that the handle has no object behind it: none was ever
@@ -4375,6 +4475,14 @@ func (v *Graph) withLife(l *life) *Graph {
 		v.life = l
 	}
 	return v
+}
+
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *Graph) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
 }
 
 // absent says that the handle has no object behind it: none was ever
@@ -4515,6 +4623,14 @@ func (v *Attr) withLife(l *life) *Attr {
 	return v
 }
 
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *Attr) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
+}
+
 // absent says that the handle has no object behind it: none was ever
 // there, or the graph it was read through is closed.
 func (v *Attr) absent() bool {
@@ -4645,6 +4761,14 @@ func (v *Sym) withLife(l *life) *Sym {
 		v.life = l
 	}
 	return v
+}
+
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *Sym) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
 }
 
 // absent says that the handle has no object behind it: none was ever
@@ -4855,6 +4979,14 @@ func (v *DictMethod) withLife(l *life) *DictMethod {
 	return v
 }
 
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *DictMethod) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
+}
+
 // absent says that the handle has no object behind it: none was ever
 // there, or the graph it was read through is closed.
 func (v *DictMethod) absent() bool {
@@ -4956,6 +5088,14 @@ func (v *DictData) withLife(l *life) *DictData {
 		v.life = l
 	}
 	return v
+}
+
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *DictData) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
 }
 
 // absent says that the handle has no object behind it: none was ever
@@ -5094,6 +5234,14 @@ func (v *Dict) withLife(l *life) *Dict {
 	return v
 }
 
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *Dict) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
+}
+
 // absent says that the handle has no object behind it: none was ever
 // there, or the graph it was read through is closed.
 func (v *Dict) absent() bool {
@@ -5198,6 +5346,14 @@ func (v *DictStat) withLife(l *life) *DictStat {
 	return v
 }
 
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *DictStat) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
+}
+
 // absent says that the handle has no object behind it: none was ever
 // there, or the graph it was read through is closed.
 func (v *DictStat) absent() bool {
@@ -5269,6 +5425,14 @@ func (v *File) withLife(l *life) *File {
 	return v
 }
 
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *File) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
+}
+
 // absent says that the handle has no object behind it: none was ever
 // there, or the graph it was read through is closed.
 func (v *File) absent() bool {
@@ -5330,6 +5494,14 @@ func (v *Context) withLife(l *life) *Context {
 		v.life = l
 	}
 	return v
+}
+
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *Context) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
 }
 
 // absent says that the handle has no object behind it: none was ever
@@ -5486,6 +5658,14 @@ func (v *PluginAvailable) withLife(l *life) *PluginAvailable {
 		v.life = l
 	}
 	return v
+}
+
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *PluginAvailable) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
 }
 
 // absent says that the handle has no object behind it: none was ever
@@ -5659,6 +5839,14 @@ func (v *PluginPackage) withLife(l *life) *PluginPackage {
 	return v
 }
 
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *PluginPackage) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
+}
+
 // absent says that the handle has no object behind it: none was ever
 // there, or the graph it was read through is closed.
 func (v *PluginPackage) absent() bool {
@@ -5763,6 +5951,14 @@ func (v *SymList) withLife(l *life) *SymList {
 		v.life = l
 	}
 	return v
+}
+
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *SymList) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
 }
 
 // absent says that the handle has no object behind it: none was ever
@@ -5903,6 +6099,14 @@ func (v *UserShape) withLife(l *life) *UserShape {
 		v.life = l
 	}
 	return v
+}
+
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *UserShape) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
 }
 
 // absent says that the handle has no object behind it: none was ever
@@ -6408,6 +6612,14 @@ func (v *ObjectState) withLife(l *life) *ObjectState {
 		v.life = l
 	}
 	return v
+}
+
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *ObjectState) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
 }
 
 // absent says that the handle has no object behind it: none was ever
@@ -6948,6 +7160,14 @@ func (v *Job) withLife(l *life) *Job {
 		v.life = l
 	}
 	return v
+}
+
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *Job) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
 }
 
 // absent says that the handle has no object behind it: none was ever
@@ -7563,6 +7783,14 @@ func (v *Point) withLife(l *life) *Point {
 	return v
 }
 
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *Point) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
+}
+
 // absent says that the handle has no object behind it: none was ever
 // there, or the graph it was read through is closed.
 func (v *Point) absent() bool {
@@ -7697,6 +7925,14 @@ func (v *BoxFloat) withLife(l *life) *BoxFloat {
 		v.life = l
 	}
 	return v
+}
+
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *BoxFloat) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
 }
 
 // absent says that the handle has no object behind it: none was ever
@@ -7837,6 +8073,14 @@ func (v *Box) withLife(l *life) *Box {
 	return v
 }
 
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *Box) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
+}
+
 // absent says that the handle has no object behind it: none was ever
 // there, or the graph it was read through is closed.
 func (v *Box) absent() bool {
@@ -7973,6 +8217,14 @@ func (v *Color) withLife(l *life) *Color {
 		v.life = l
 	}
 	return v
+}
+
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *Color) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
 }
 
 // absent says that the handle has no object behind it: none was ever
@@ -8307,6 +8559,14 @@ func (v *PointFloat) withLife(l *life) *PointFloat {
 	return v
 }
 
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *PointFloat) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
+}
+
 // absent says that the handle has no object behind it: none was ever
 // there, or the graph it was read through is closed.
 func (v *PointFloat) absent() bool {
@@ -8441,6 +8701,14 @@ func (v *PostscriptAlias) withLife(l *life) *PostscriptAlias {
 		v.life = l
 	}
 	return v
+}
+
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *PostscriptAlias) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
 }
 
 // absent says that the handle has no object behind it: none was ever
@@ -8834,6 +9102,14 @@ func (v *TextFont) withLife(l *life) *TextFont {
 	return v
 }
 
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *TextFont) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
+}
+
 // absent says that the handle has no object behind it: none was ever
 // there, or the graph it was read through is closed.
 func (v *TextFont) absent() bool {
@@ -9109,6 +9385,14 @@ func (v *Textspan) withLife(l *life) *Textspan {
 	return v
 }
 
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *Textspan) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
+}
+
 // absent says that the handle has no object behind it: none was ever
 // there, or the graph it was read through is closed.
 func (v *Textspan) absent() bool {
@@ -9380,6 +9664,14 @@ func (v *RenderEngine) withLife(l *life) *RenderEngine {
 		v.life = l
 	}
 	return v
+}
+
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *RenderEngine) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
 }
 
 // absent says that the handle has no object behind it: none was ever
@@ -9782,6 +10074,14 @@ func (v *TextLayoutEngine) withLife(l *life) *TextLayoutEngine {
 	return v
 }
 
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *TextLayoutEngine) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
+}
+
 // absent says that the handle has no object behind it: none was ever
 // there, or the graph it was read through is closed.
 func (v *TextLayoutEngine) absent() bool {
@@ -9861,6 +10161,14 @@ func (v *LoadImageEngine) withLife(l *life) *LoadImageEngine {
 		v.life = l
 	}
 	return v
+}
+
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *LoadImageEngine) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
 }
 
 // absent says that the handle has no object behind it: none was ever
@@ -9944,6 +10252,14 @@ func (v *Engine) withLife(l *life) *Engine {
 	return v
 }
 
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *Engine) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
+}
+
 // absent says that the handle has no object behind it: none was ever
 // there, or the graph it was read through is closed.
 func (v *Engine) absent() bool {
@@ -10005,6 +10321,14 @@ func (v *DeviceFeatures) withLife(l *life) *DeviceFeatures {
 		v.life = l
 	}
 	return v
+}
+
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *DeviceFeatures) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
 }
 
 // absent says that the handle has no object behind it: none was ever
@@ -10142,6 +10466,14 @@ func (v *RenderFeatures) withLife(l *life) *RenderFeatures {
 		v.life = l
 	}
 	return v
+}
+
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *RenderFeatures) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
 }
 
 // absent says that the handle has no object behind it: none was ever
@@ -10313,6 +10645,14 @@ func (v *Features) withLife(l *life) *Features {
 	return v
 }
 
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *Features) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
+}
+
 // absent says that the handle has no object behind it: none was ever
 // there, or the graph it was read through is closed.
 func (v *Features) absent() bool {
@@ -10374,6 +10714,14 @@ func (v *PluginInstalled) withLife(l *life) *PluginInstalled {
 		v.life = l
 	}
 	return v
+}
+
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *PluginInstalled) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
 }
 
 // absent says that the handle has no object behind it: none was ever
@@ -10614,6 +10962,14 @@ func (v *PluginAPI) withLife(l *life) *PluginAPI {
 	return v
 }
 
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *PluginAPI) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
+}
+
 // absent says that the handle has no object behind it: none was ever
 // there, or the graph it was read through is closed.
 func (v *PluginAPI) absent() bool {
@@ -10730,6 +11086,14 @@ func (v *PluginLibrary) withLife(l *life) *PluginLibrary {
 		v.life = l
 	}
 	return v
+}
+
+// getLife is the life the handle was handed, and nil for a nil handle.
+func (v *PluginLibrary) getLife() *life {
+	if v == nil {
+		return nil
+	}
+	return v.life
 }
 
 // absent says that the handle has no object behind it: none was ever
@@ -11383,6 +11747,9 @@ func (v *Graph) SubNode(ctx context.Context, _arg0 *Node, _arg1 int) (*Node, err
 	if err != nil {
 		return zero, err
 	}
+	if elsewhere(v.life, _arg0) {
+		return zero, ErrNotInGraph
+	}
 	arg1, err := mod.toIntWasmValue(ctx, _arg1)
 	if err != nil {
 		return zero, err
@@ -11421,6 +11788,9 @@ func (v *Graph) NextNode(ctx context.Context, _arg0 *Node) (*Node, error) {
 	if err != nil {
 		return zero, err
 	}
+	if elsewhere(v.life, _arg0) {
+		return zero, ErrNotInGraph
+	}
 	p, err := mod.callWithRet(ctx, "Graph_nextNode", v.getPtr(), arg0)
 	if err != nil {
 		return zero, err
@@ -11455,6 +11825,9 @@ func (v *Graph) PrevNode(ctx context.Context, _arg0 *Node) (*Node, error) {
 	if err != nil {
 		return zero, err
 	}
+	if elsewhere(v.life, _arg0) {
+		return zero, ErrNotInGraph
+	}
 	p, err := mod.callWithRet(ctx, "Graph_prevNode", v.getPtr(), arg0)
 	if err != nil {
 		return zero, err
@@ -11474,6 +11847,9 @@ func (v *Node) Before(ctx context.Context, _arg0 *Node) (int, error) {
 	if err != nil {
 		return zero, err
 	}
+	if elsewhere(v.life, _arg0) {
+		return zero, ErrNotInGraph
+	}
 	p, err := mod.callWithRet(ctx, "Node_before", v.getPtr(), arg0)
 	if err != nil {
 		return zero, err
@@ -11492,9 +11868,15 @@ func (v *Graph) Edge(ctx context.Context, _arg0 *Node, _arg1 *Node, _arg2 string
 	if err != nil {
 		return zero, err
 	}
+	if elsewhere(v.life, _arg0) {
+		return zero, ErrNotInGraph
+	}
 	arg1, err := mod.toObjectWasmValue(ctx, _arg1)
 	if err != nil {
 		return zero, err
+	}
+	if elsewhere(v.life, _arg1) {
+		return zero, ErrNotInGraph
 	}
 	arg2, err := mod.toStringWasmValue(ctx, _arg2)
 	if err != nil {
@@ -11554,9 +11936,15 @@ func (v *Graph) IdEdge(ctx context.Context, _arg0 *Node, _arg1 *Node, _arg2 uint
 	if err != nil {
 		return zero, err
 	}
+	if elsewhere(v.life, _arg0) {
+		return zero, ErrNotInGraph
+	}
 	arg1, err := mod.toObjectWasmValue(ctx, _arg1)
 	if err != nil {
 		return zero, err
+	}
+	if elsewhere(v.life, _arg1) {
+		return zero, ErrNotInGraph
 	}
 	arg2, err := mod.toUint64WasmValue(ctx, _arg2)
 	if err != nil {
@@ -11585,6 +11973,9 @@ func (v *Graph) SubEdge(ctx context.Context, _arg0 *Edge, _arg1 int) (*Edge, err
 	if err != nil {
 		return zero, err
 	}
+	if elsewhere(v.life, _arg0) {
+		return zero, ErrNotInGraph
+	}
 	arg1, err := mod.toIntWasmValue(ctx, _arg1)
 	if err != nil {
 		return zero, err
@@ -11608,6 +11999,9 @@ func (v *Graph) FirstIn(ctx context.Context, _arg0 *Node) (*Edge, error) {
 	if err != nil {
 		return zero, err
 	}
+	if elsewhere(v.life, _arg0) {
+		return zero, ErrNotInGraph
+	}
 	p, err := mod.callWithRet(ctx, "Graph_firstIn", v.getPtr(), arg0)
 	if err != nil {
 		return zero, err
@@ -11626,6 +12020,9 @@ func (v *Graph) NextIn(ctx context.Context, _arg0 *Edge) (*Edge, error) {
 	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
 	if err != nil {
 		return zero, err
+	}
+	if elsewhere(v.life, _arg0) {
+		return zero, ErrNotInGraph
 	}
 	p, err := mod.callWithRet(ctx, "Graph_nextIn", v.getPtr(), arg0)
 	if err != nil {
@@ -11646,6 +12043,9 @@ func (v *Graph) FirstOut(ctx context.Context, _arg0 *Node) (*Edge, error) {
 	if err != nil {
 		return zero, err
 	}
+	if elsewhere(v.life, _arg0) {
+		return zero, ErrNotInGraph
+	}
 	p, err := mod.callWithRet(ctx, "Graph_firstOut", v.getPtr(), arg0)
 	if err != nil {
 		return zero, err
@@ -11664,6 +12064,9 @@ func (v *Graph) NextOut(ctx context.Context, _arg0 *Edge) (*Edge, error) {
 	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
 	if err != nil {
 		return zero, err
+	}
+	if elsewhere(v.life, _arg0) {
+		return zero, ErrNotInGraph
 	}
 	p, err := mod.callWithRet(ctx, "Graph_nextOut", v.getPtr(), arg0)
 	if err != nil {
@@ -11684,6 +12087,9 @@ func (v *Graph) FirstEdge(ctx context.Context, _arg0 *Node) (*Edge, error) {
 	if err != nil {
 		return zero, err
 	}
+	if elsewhere(v.life, _arg0) {
+		return zero, ErrNotInGraph
+	}
 	p, err := mod.callWithRet(ctx, "Graph_firstEdge", v.getPtr(), arg0)
 	if err != nil {
 		return zero, err
@@ -11703,9 +12109,15 @@ func (v *Graph) NextEdge(ctx context.Context, _arg0 *Edge, _arg1 *Node) (*Edge, 
 	if err != nil {
 		return zero, err
 	}
+	if elsewhere(v.life, _arg0) {
+		return zero, ErrNotInGraph
+	}
 	arg1, err := mod.toObjectWasmValue(ctx, _arg1)
 	if err != nil {
 		return zero, err
+	}
+	if elsewhere(v.life, _arg1) {
+		return zero, ErrNotInGraph
 	}
 	p, err := mod.callWithRet(ctx, "Graph_nextEdge", v.getPtr(), arg0, arg1)
 	if err != nil {
@@ -11781,6 +12193,9 @@ func (v *Graph) DeleteSubGraph(ctx context.Context, _arg0 *Graph) (int, error) {
 	if err != nil {
 		return zero, err
 	}
+	if elsewhere(v.life, _arg0) {
+		return zero, ErrNotInGraph
+	}
 	p, err := mod.callWithRet(ctx, "Graph_deleteSubGraph", v.getPtr(), arg0)
 	if err != nil {
 		return zero, err
@@ -11799,6 +12214,9 @@ func (v *Graph) DeleteNode(ctx context.Context, _arg0 *Node) (int, error) {
 	if err != nil {
 		return zero, err
 	}
+	if elsewhere(v.life, _arg0) {
+		return zero, ErrNotInGraph
+	}
 	p, err := mod.callWithRet(ctx, "Graph_deleteNode", v.getPtr(), arg0)
 	if err != nil {
 		return zero, err
@@ -11816,6 +12234,9 @@ func (v *Graph) DeleteEdge(ctx context.Context, _arg0 *Edge) (int, error) {
 	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
 	if err != nil {
 		return zero, err
+	}
+	if elsewhere(v.life, _arg0) {
+		return zero, ErrNotInGraph
 	}
 	p, err := mod.callWithRet(ctx, "Graph_deleteEdge", v.getPtr(), arg0)
 	if err != nil {
@@ -11867,6 +12288,9 @@ func (v *Graph) NextAttr(ctx context.Context, _arg0 int, _arg1 *Sym) (*Sym, erro
 	arg1, err := mod.toNullableObjectWasmValue(ctx, _arg1)
 	if err != nil {
 		return zero, err
+	}
+	if elsewhere(v.life, _arg1) {
+		return zero, ErrNotInGraph
 	}
 	p, err := mod.callWithRet(ctx, "Graph_nextAttr", v.getPtr(), arg0, arg1)
 	if err != nil {
@@ -12017,6 +12441,9 @@ func (v *Graph) Degree(ctx context.Context, _arg0 *Node, _arg1 int, _arg2 int) (
 	if err != nil {
 		return zero, err
 	}
+	if elsewhere(v.life, _arg0) {
+		return zero, ErrNotInGraph
+	}
 	arg1, err := mod.toIntWasmValue(ctx, _arg1)
 	if err != nil {
 		return zero, err
@@ -12042,6 +12469,9 @@ func (v *Graph) CountUniqueEdges(ctx context.Context, _arg0 *Node, _arg1 int, _a
 	arg0, err := mod.toObjectWasmValue(ctx, _arg0)
 	if err != nil {
 		return zero, err
+	}
+	if elsewhere(v.life, _arg0) {
+		return zero, ErrNotInGraph
 	}
 	arg1, err := mod.toIntWasmValue(ctx, _arg1)
 	if err != nil {
@@ -12522,6 +12952,9 @@ func GetSymName(ctx context.Context, _arg0 any, _arg1 *Sym) (string, error) {
 	if err != nil {
 		return zero, err
 	}
+	if elsewhere(lifeOf(_arg0), _arg1) {
+		return zero, ErrNotInGraph
+	}
 	p, err := mod.callWithRet(ctx, "getSymName", arg0, arg1)
 	if err != nil {
 		return zero, err
@@ -12566,6 +12999,9 @@ func SetSymName(ctx context.Context, _arg0 any, _arg1 *Sym, _arg2 string) (int, 
 	arg1, err := mod.toObjectWasmValue(ctx, _arg1)
 	if err != nil {
 		return zero, err
+	}
+	if elsewhere(lifeOf(_arg0), _arg1) {
+		return zero, ErrNotInGraph
 	}
 	arg2, err := mod.toStringWasmValue(ctx, _arg2)
 	if err != nil {

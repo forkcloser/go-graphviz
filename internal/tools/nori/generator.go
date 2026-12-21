@@ -94,6 +94,7 @@ type MessageRule struct {
 	Anonymous      bool
 	Alias          string
 	HasConstructor bool
+	InGraph        bool
 }
 
 type Field struct {
@@ -809,6 +810,7 @@ func (r *Resolver) resolveMessageRule(pkgName string, msg *Message, def *nori.Me
 		Anonymous:      def.GetAnonymous(),
 		Alias:          def.GetAlias(),
 		HasConstructor: hasConstructor,
+		InGraph:        def.GetInGraph(),
 	}
 	return nil
 }

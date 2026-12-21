@@ -33,13 +33,19 @@ message SubNode {
 }
 
 message Node {
-  option (nori.message).alias = "Agnode_t";
+  option (nori.message) = {
+    alias: "Agnode_t"
+    in_graph: true
+  };
 
   Graph root = 2 [(nori.field).type.pointer = 1];
 }
 
 message Edge {
-  option (nori.message).alias = "Agedge_t";
+  option (nori.message) = {
+    alias: "Agedge_t"
+    in_graph: true
+  };
 
 }
 
@@ -71,7 +77,10 @@ message ClientDiscipline {
 }
 
 message Graph {
-  option (nori.message).alias = "Agraph_t";
+  option (nori.message) = {
+    alias: "Agraph_t"
+    in_graph: true
+  };
 
   Graph parent = 10 [(nori.field).type.pointer = 1];
   Graph root = 11 [(nori.field).type.pointer = 1];
@@ -88,7 +97,10 @@ message Attr {
 }
 
 message Sym {
-  option (nori.message).alias = "Agsym_t";
+  option (nori.message) = {
+    alias: "Agsym_t"
+    in_graph: true
+  };
 
   string name = 2 [(nori.field).type.kind = CHARPTR];
   string defval = 3 [(nori.field).type.kind = CHARPTR];

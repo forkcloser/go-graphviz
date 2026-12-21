@@ -690,12 +690,17 @@ func (*MethodRule) Descriptor() ([]byte, []int) {
 }
 
 type MessageRule struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Alias         string                 `protobuf:"bytes,1,opt,name=alias,proto3" json:"alias,omitempty"`
-	Funcptr       *FunctionDef           `protobuf:"bytes,2,opt,name=funcptr,proto3" json:"funcptr,omitempty"`
-	Anonymous     bool                   `protobuf:"varint,3,opt,name=anonymous,proto3" json:"anonymous,omitempty"`
-	Parent        string                 `protobuf:"bytes,4,opt,name=parent,proto3" json:"parent,omitempty"`
-	Constructor   *bool                  `protobuf:"varint,5,opt,name=constructor,proto3,oneof" json:"constructor,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Alias       string                 `protobuf:"bytes,1,opt,name=alias,proto3" json:"alias,omitempty"`
+	Funcptr     *FunctionDef           `protobuf:"bytes,2,opt,name=funcptr,proto3" json:"funcptr,omitempty"`
+	Anonymous   bool                   `protobuf:"varint,3,opt,name=anonymous,proto3" json:"anonymous,omitempty"`
+	Parent      string                 `protobuf:"bytes,4,opt,name=parent,proto3" json:"parent,omitempty"`
+	Constructor *bool                  `protobuf:"varint,5,opt,name=constructor,proto3,oneof" json:"constructor,omitempty"`
+	// in_graph is true for what belongs to one root graph: a graph, a node,
+	// an edge, an attribute. The C functions that take two of them read the
+	// second as belonging to the root of the first, without asking, so Go
+	// refuses one that was read through another root.
+	InGraph       bool `protobuf:"varint,6,opt,name=in_graph,json=inGraph,proto3" json:"in_graph,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -761,6 +766,13 @@ func (x *MessageRule) GetParent() string {
 func (x *MessageRule) GetConstructor() bool {
 	if x != nil && x.Constructor != nil {
 		return *x.Constructor
+	}
+	return false
+}
+
+func (x *MessageRule) GetInGraph() bool {
+	if x != nil {
+		return x.InGraph
 	}
 	return false
 }
@@ -1065,13 +1077,14 @@ const file_nori_nori_proto_rawDesc = "" +
 	"\tOneofRule\"\r\n" +
 	"\vServiceRule\"\f\n" +
 	"\n" +
-	"MethodRule\"\xbd\x01\n" +
+	"MethodRule\"\xd8\x01\n" +
 	"\vMessageRule\x12\x14\n" +
 	"\x05alias\x18\x01 \x01(\tR\x05alias\x12+\n" +
 	"\afuncptr\x18\x02 \x01(\v2\x11.nori.FunctionDefR\afuncptr\x12\x1c\n" +
 	"\tanonymous\x18\x03 \x01(\bR\tanonymous\x12\x16\n" +
 	"\x06parent\x18\x04 \x01(\tR\x06parent\x12%\n" +
-	"\vconstructor\x18\x05 \x01(\bH\x00R\vconstructor\x88\x01\x01B\x0e\n" +
+	"\vconstructor\x18\x05 \x01(\bH\x00R\vconstructor\x88\x01\x01\x12\x19\n" +
+	"\bin_graph\x18\x06 \x01(\bR\ainGraphB\x0e\n" +
 	"\f_constructor\"i\n" +
 	"\tFieldRule\x12\x14\n" +
 	"\x05alias\x18\x01 \x01(\tR\x05alias\x12\x1e\n" +
