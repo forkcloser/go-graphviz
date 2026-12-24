@@ -72,6 +72,21 @@ func structuralChanges() map[string]func(g *cgraph.Graph) error {
 
 			return err
 		},
+		"a subgraph takes an edge in by ID": func(g *cgraph.Graph) error {
+			edge, err := g.FirstOut(node(g, "c"))
+			if err != nil || edge == nil {
+				panic("no edge out of c")
+			}
+
+			id, err := edge.ID()
+			if err != nil {
+				panic(err)
+			}
+
+			_, err = sub(g, "cluster_t").CreateSubEdgeByID(id, node(g, "c"), node(g, "d"))
+
+			return err
+		},
 		"a subgraph is made by name": func(g *cgraph.Graph) error {
 			_, err := g.CreateSubGraphByName("cluster_new")
 
