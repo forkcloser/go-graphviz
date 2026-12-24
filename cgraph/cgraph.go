@@ -865,11 +865,15 @@ func (n *Node) ReLabel(newname string) error {
 	})
 }
 
+// Before moves the node to just before v in the order their graph's nodes
+// are walked in, which is the order of its subgraphs too. A node that comes
+// before v already stays where it is.
 func (n *Node) Before(v *Node) error {
-	self, other := n.wasm, v.getWasm()
+	moved, mark := n.wasm, v.getWasm()
 
 	return checked(func(ctx context.Context) (int, error) {
-		return self.Before(ctx, other)
+		// Graphviz's agnodebefore moves its second node before its first.
+		return mark.Before(ctx, moved)
 	})
 }
 
