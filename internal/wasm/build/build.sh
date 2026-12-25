@@ -162,7 +162,7 @@ esac
 # commit the sdk says it was built from, held here by their digests: a
 # wasi-sdk built from another commit stops the build until both are taken
 # again from that one, and the three lines below moved together.
-wasi_libc=2e6fb9d8ee0c
+wasi_libc=1b72a152edb3
 musl_notice=b870108ec5e7790e9f9919064f1b9421d62d5f9b0e6c230c6adf7ea2da62e97b
 cloudlibc_notice=c8b789cf5a746611e6300a0cc7750dbf92b61912a709d04e639245f7290656d0
 grep -qxF "wasi-libc: ${wasi_libc}" "${sdk}/VERSION" || {
@@ -234,7 +234,7 @@ wasi=(
   clock_time_get environ_get environ_sizes_get fd_close fd_fdstat_get
   fd_fdstat_set_flags fd_filestat_get fd_pread fd_prestat_dir_name
   fd_prestat_get fd_read fd_seek fd_write path_filestat_get path_open
-  proc_exit random_get
+  poll_oneoff proc_exit random_get
 )
 callbacks="$(sed -n 's/^WASM_IMPORT(\(.*\))$/env \1/p' "${here}/bind.c")"
 [ -n "${callbacks}" ] || { echo "bind.c declares no import: WASM_IMPORT is not where this check reads it" >&2; exit 1; }
