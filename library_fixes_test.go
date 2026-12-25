@@ -13,8 +13,8 @@ import (
 )
 
 // What these tests hold is the library's doing, not the binding's: each
-// failed with the library of Graphviz 16.1.2 and is here so that a library
-// that loses the fix does not get in.
+// failed with an earlier library and is here so that a library that loses
+// the fix does not get in.
 
 // walked is the names of a graph's nodes in the order FirstNode and NextNode
 // give them.
@@ -308,10 +308,12 @@ func TestLabelledSubgraphsLaidOutAloneAreFreedOnce(t *testing.T) {
 	}
 }
 
-// dot fails the layout of a graph whose overlapping clusters fill a rank,
-// and the module goes on: the error is Graphviz's, reported, and the next
-// graph is laid out. The layout trapped the module, on an assertion.
-func TestDotFailsALayoutOnAFullRank(t *testing.T) {
+// dot gives up the layout of a graph whose overlapping clusters fill a rank,
+// and that is an error and no layout: nothing is left to render or to free,
+// the graph can be added to, and the next graph is laid out. The layout
+// trapped the module, on an assertion; then Graphviz answered that it was
+// done, and what dot had left of another such graph stopped the render.
+func TestALayoutDotGaveUpIsNoLayout(t *testing.T) {
 	if !alone(t) {
 		return
 	}
@@ -347,31 +349,102 @@ func TestDotFailsALayoutOnAFullRank(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	t.Cleanup(func() { closeOrError(t, full.Close) })
+
 	err = c.Layout(ctx, full, "dot")
-	if !errors.Is(err, gvc.ErrReported) || errors.Is(err, gvc.ErrTrapped) || !strings.Contains(err.Error(), "is full") {
-		t.Fatalf("Layout returned %v, want Graphviz's error for a full rank, reported", err)
+	if !errors.Is(err, cgraph.ErrGraphviz) || errors.Is(err, gvc.ErrReported) || errors.Is(err, gvc.ErrTrapped) ||
+		!strings.Contains(err.Error(), "is full") {
+		t.Fatalf("Layout returned %v, want Graphviz's error for a full rank, and no gvc.ErrReported", err)
+	}
+
+	var out bytes.Buffer
+	if err = c.RenderData(ctx, full, "plain", &out); !errors.Is(err, gvc.ErrNotLaidOutLast) || out.Len() != 0 {
+		t.Errorf("RenderData returned %v and wrote %d bytes, want gvc.ErrNotLaidOutLast and nothing", err, out.Len())
+	}
+
+	if _, err = full.CreateNodeByName("after"); err != nil {
+		t.Errorf("a node added after it: %v", err)
 	}
 
 	if err = c.FreeLayout(ctx, full); err != nil {
 		t.Errorf("FreeLayout returned %v", err)
 	}
 
-	closeOrError(t, full.Close)
-
 	next, err := graphviz.ParseBytes([]byte(`digraph { a -> b }`))
 	if err != nil {
 		t.Fatal(err)
 	}
 
+	t.Cleanup(func() { closeOrError(t, next.Close) })
+
 	if err := c.Layout(ctx, next, "dot"); err != nil {
-		t.Errorf("the layout after it returned %v", err)
+		t.Fatalf("the layout after it returned %v", err)
+	}
+
+	out.Reset()
+
+	if err := c.RenderData(ctx, next, "plain", &out); err != nil || !strings.HasPrefix(out.String(), "graph ") {
+		t.Errorf("the render after it returned %v and %q", err, out.String())
 	}
 
 	if err := c.FreeLayout(ctx, next); err != nil {
 		t.Errorf("FreeLayout returned %v", err)
 	}
+}
 
-	closeOrError(t, next.Close)
+// dot lays out a packed graph that has a node in two clusters, under
+// concentrate, and the drawing is written whole, every edge in it. The
+// layout reported an error and left an edge with a piece of no points, which
+// stopped the render.
+func TestDotDrawsAPackedGraphWithANodeInTwoClusters(t *testing.T) {
+	if !alone(t) {
+		return
+	}
+
+	ctx := t.Context()
+
+	c, err := gvc.New(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { closeOrError(t, c.Close) })
+
+	graph, err := graphviz.ParseBytes([]byte(`digraph G942 {
+  pack=1; concentrate=true;
+  subgraph cluster_0 { n4; }
+  subgraph cluster_1 { n3; n2; n3 -> n6; }
+  subgraph cluster_2 { n3; label="C2"; }
+  { rank=same; n1; n2; }
+  n0 -> n0 [label="L", headport=n, samehead=h1];
+  n2 -> n1 [headport=w];
+  n5 -> n3;
+  n6 -> n7;
+  n1 -> n5 [label="L"];
+  n2 -> n3 [label="L", tailport=s];
+}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { closeOrError(t, graph.Close) })
+
+	if err := c.Layout(ctx, graph, "dot"); err != nil {
+		t.Fatalf("Layout returned %v", err)
+	}
+
+	var out bytes.Buffer
+	if err := c.RenderData(ctx, graph, "plain", &out); err != nil {
+		t.Fatalf("RenderData returned %v", err)
+	}
+
+	if edges := strings.Count(out.String(), "\nedge "); edges != 7 || !strings.HasSuffix(out.String(), "stop\n") {
+		t.Errorf("the drawing has %d edges of the graph's 7, in:\n%s", edges, out.String())
+	}
+
+	if err := c.FreeLayout(ctx, graph); err != nil {
+		t.Errorf("FreeLayout returned %v", err)
+	}
 }
 
 // fdp draws a graph the same way the first time as every time after it. The

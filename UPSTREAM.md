@@ -96,6 +96,7 @@ Fork of https://github.com/goccy/go-graphviz (`master`).
 | `cgraph.ErrOutOfMemory` and `cgraph.ErrNotLoaded` name two errors of the binding that a caller could meet and not match, and `graphviz` names both. The first is a text, a name or a value the module's memory, which ends at 4 GiB, has no room for. The second is every call when the module could not be loaded at import: such a call returned why alone, and returns `ErrNotLoaded` with why after it | https://github.com/forkcloser/go-graphviz/pull/374 |
 | Graphviz 16.1.3 embedded: the module links the library of packcloser/graphviz 16.1.3.1, which wasi-sdk 35 built, and the bridge is compiled by that wasi-sdk. What the library changes in Graphviz is in that release's notes | https://github.com/forkcloser/go-graphviz/pull/387 |
 | `n.Before(v)` moves `n` to just before `v` in the walk of their graph and of its subgraphs, and a node that comes before `v` already stays where it is; the method says so. It moved `v` before `n`: the receiver was given first to Graphviz's `agnodebefore`, which moves its second node | https://github.com/forkcloser/go-graphviz/pull/389 |
+| The module links the library of packcloser/graphviz 16.1.3.2. A layout dot gave up, on a rank its overlapping clusters fill for one, is an error from `Layout` that is not `gvc.ErrReported`, and leaves no layout: Graphviz answered that it was done, and what dot had left could stop the render. What else the library changes in Graphviz is in that release's notes | https://github.com/forkcloser/go-graphviz/pull/391 |
 
 ## Graphviz source edits
 
