@@ -7,6 +7,7 @@ import (
 	"io"
 	"maps"
 	"math"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -735,7 +736,7 @@ func (index *fontIndex) addDirectory(dir string, walked map[string]bool) {
 		path := filepath.Join(resolved, entry.Name())
 
 		// What the entry is, or leads to.
-		info, err := xos.Stat(path)
+		info, err := os.Stat(path)
 		if err != nil {
 			continue
 		}
