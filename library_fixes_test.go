@@ -3,6 +3,7 @@ package graphviz_test
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -447,10 +448,12 @@ func TestDotDrawsAPackedGraphWithANodeInTwoClusters(t *testing.T) {
 	}
 }
 
-// fdp draws a graph the same way the first time as every time after it. The
-// first layout of a process was another drawing than the next ones, for a
-// graph with a cluster and a self loop.
-func TestFdpDrawsOneGraphOneWay(t *testing.T) {
+// A layout neato or dot gives up is an error and no layout, as one dot gives
+// up on a full rank is: nothing is left to render or to free, and the next
+// graph is laid out. The first of these stopped the module on an assertion
+// and the last made it exit; the second and the fourth did not end; the
+// third was drawn, from places overlap=ortho had made numbers of.
+func TestALayoutGraphvizGaveUpIsNoLayout(t *testing.T) {
 	if !alone(t) {
 		return
 	}
@@ -464,7 +467,193 @@ func TestFdpDrawsOneGraphOneWay(t *testing.T) {
 
 	t.Cleanup(func() { closeOrError(t, c.Close) })
 
-	const text = `digraph G105 {
+	const farApart = `n0 [pos="778421,0!"]; n1 [pos="-5,-109152", shape=box]; n2 [pos="10,-3294!"];
+  n3 [pos="-967637,-98968!", shape=record, label="{x|y}", width=1.5, height=3];
+  n4 [pos="-967637,-98968!"]; n5 [pos="6,743754!", shape=box];
+  n1 -- n4 [len=3]; n1 -- n3 [label="L"]; n4 -- n1 [label="L", taillabel="T"];`
+
+	var star strings.Builder
+
+	star.WriteString("digraph { edge [weight=1000000];")
+
+	for k := range 2200 {
+		fmt.Fprintf(&star, " n -> n%d;", k)
+	}
+
+	star.WriteString(" }")
+
+	for _, tc := range []struct{ name, engine, text, says string }{
+		{
+			"a place that is no number", "neato",
+			`graph { n1 [pos="7e5,-3e5!"]; n1 -- n5 [label="L"]; n1 -- n4 [len=1000000, label="L"]; n0 -- n1; }`,
+			"a place that is no number",
+		},
+		{
+			"such a place before overlaps are removed", "neato",
+			`graph { overlap=prism; sep="+20,10"; ` + farApart + ` }`,
+			"a place that is no number",
+		},
+		{
+			"such a place under overlap=ortho", "neato",
+			`graph { overlap=ortho; sep="+20,10"; ` + farApart + ` }`,
+			"a place that is no number",
+		},
+		{
+			"a component too large to pack", "neato",
+			`graph { overlap=scale;
+  a [pos="0,0!", shape=box, width=1000, height=1]; b [pos="1e-15,0!", shape=box, width=1000, height=1];
+  c [pos="0,1000000!"]; a -- c; d; }`,
+			"too large to pack",
+		},
+		{
+			"edge weights that sum past an int", "dot", star.String(),
+			"overflow when computing edge weight sum",
+		},
+	} {
+		given, err := graphviz.ParseBytes([]byte(tc.text))
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+
+		err = c.Layout(ctx, given, tc.engine)
+		if !errors.Is(err, cgraph.ErrGraphviz) || errors.Is(err, gvc.ErrReported) || errors.Is(err, gvc.ErrTrapped) ||
+			!strings.Contains(err.Error(), tc.says) {
+			t.Fatalf("%s: Layout returned %v, want Graphviz's error %q, and no gvc.ErrReported", tc.name, err, tc.says)
+		}
+
+		var out bytes.Buffer
+		if err = c.RenderData(ctx, given, "plain", &out); !errors.Is(err, gvc.ErrNotLaidOutLast) || out.Len() != 0 {
+			t.Errorf("%s: RenderData returned %v and wrote %d bytes, want gvc.ErrNotLaidOutLast and nothing",
+				tc.name, err, out.Len())
+		}
+
+		if err = c.FreeLayout(ctx, given); err != nil {
+			t.Errorf("%s: FreeLayout returned %v", tc.name, err)
+		}
+
+		closeOrError(t, given.Close)
+
+		next, err := graphviz.ParseBytes([]byte(`graph { a -- b [label="L"] }`))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if err = c.Layout(ctx, next, tc.engine); err != nil {
+			t.Fatalf("%s: the layout after it returned %v", tc.name, err)
+		}
+
+		if err = c.RenderData(ctx, next, "plain", &out); err != nil || !strings.HasPrefix(out.String(), "graph ") {
+			t.Errorf("%s: the render after it returned %v and %q", tc.name, err, out.String())
+		}
+
+		if err = c.FreeLayout(ctx, next); err != nil {
+			t.Errorf("%s: FreeLayout returned %v", tc.name, err)
+		}
+
+		closeOrError(t, next.Close)
+	}
+}
+
+// neato's mode=sgd lays out a graph in more than one piece that has a pinned
+// node, and one whose every node is pinned. The first stopped the module on
+// an assertion.
+func TestNeatoSgdDrawsAGraphInPieces(t *testing.T) {
+	if !alone(t) {
+		return
+	}
+
+	ctx := t.Context()
+
+	c, err := gvc.New(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { closeOrError(t, c.Close) })
+
+	for _, text := range []string{
+		`graph { mode=sgd; a [pos="0,1!"]; b; c [pos="2,0!"]; b -- a; }`,
+		`graph { mode=sgd; a [pos="0,1!"]; b [pos="1,0!"]; c [pos="2,0!"]; b -- a; }`,
+	} {
+		graph, err := graphviz.ParseBytes([]byte(text))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if err := c.Layout(ctx, graph, "neato"); err != nil {
+			t.Fatalf("%s: Layout returned %v", text, err)
+		}
+
+		var out bytes.Buffer
+		if err := c.RenderData(ctx, graph, "plain", &out); err != nil {
+			t.Fatalf("%s: RenderData returned %v", text, err)
+		}
+
+		if nodes, edges := strings.Count(out.String(), "\nnode "), strings.Count(out.String(), "\nedge "); nodes != 3 ||
+			edges != 1 || !strings.HasSuffix(out.String(), "stop\n") {
+			t.Errorf("%s: the drawing has %d nodes of 3 and %d edges of 1, in:\n%s", text, nodes, edges, out.String())
+		}
+
+		if err := c.FreeLayout(ctx, graph); err != nil {
+			t.Errorf("%s: FreeLayout returned %v", text, err)
+		}
+
+		closeOrError(t, graph.Close)
+	}
+}
+
+// A neato layout that is freed leaves nothing in the module under mode=sgd
+// or mode=KK with packing on. Each left its node list, and under KK four
+// tables: 14 blocks a layout for two nodes.
+func TestANeatoLayoutFreedLeavesNothingWithPackingOn(t *testing.T) {
+	if !alone(t) {
+		return
+	}
+
+	ctx := t.Context()
+
+	c, err := gvc.New(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { closeOrError(t, c.Close) })
+
+	for _, text := range []string{
+		`graph { mode=sgd; a -- b; b -- c }`,
+		`graph { mode=KK; pack=10; a -- b }`,
+	} {
+		g, err := graphviz.ParseBytes([]byte(text))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		growth := memoryGrowth(2000, func() {
+			if err := c.Layout(ctx, g, "neato"); err != nil {
+				t.Fatal(err)
+			}
+
+			if err := c.FreeLayout(ctx, g); err != nil {
+				t.Fatal(err)
+			}
+		})
+		if growth != 0 {
+			t.Errorf("%s: the module's memory grew by %d bytes over 2000 layouts freed", text, growth)
+		}
+
+		closeOrError(t, g.Close)
+	}
+}
+
+// fdp draws a graph the same way the first time as every time after it. The
+// first layout of a process was another drawing than the next ones, for a
+// graph with a cluster and a self loop.
+func TestFdpDrawsOneGraphOneWay(t *testing.T) {
+	if !alone(t) {
+		return
+	}
+
+	drawnOneWay(t, "fdp", `digraph G105 {
   n0; n1; n2; n3 [shape=box];
   n0 -> n2;
   { rank=same; n2 -> n2 [label="flat"]; }
@@ -473,7 +662,38 @@ func TestFdpDrawsOneGraphOneWay(t *testing.T) {
   n1 -> n2;
   n0 -> n1;
   n3 -> n1;
-}`
+}`)
+}
+
+// neato draws a graph the same way the first time as every time after it.
+// Under a dim above 2 a place given with two coordinates took its third
+// from what the last layout left of the random numbers, and the first
+// layout of a process was another drawing than the next ones.
+func TestNeatoDrawsOneGraphOneWay(t *testing.T) {
+	if !alone(t) {
+		return
+	}
+
+	drawnOneWay(t, "neato", `digraph {
+  dim=3;
+  n0; n1; n2 [pos="0.5,-2"]; n3; n4; n5 [pos="1,0.5!"]; n6; n7;
+  n0 -> n1; n0 -> n2; n1 -> n3; n2 -> n4; n3 -> n5; n3 -> n6; n5 -> n7;
+}`)
+}
+
+// drawnOneWay lays out and renders text four times with engine, and fails
+// the test when a run is not the first one's drawing.
+func drawnOneWay(t *testing.T, engine, text string) {
+	t.Helper()
+
+	ctx := t.Context()
+
+	c, err := gvc.New(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { closeOrError(t, c.Close) })
 
 	var first []byte
 
@@ -485,7 +705,7 @@ func TestFdpDrawsOneGraphOneWay(t *testing.T) {
 
 		var out bytes.Buffer
 
-		if err := c.Layout(ctx, g, "fdp"); err != nil {
+		if err := c.Layout(ctx, g, engine); err != nil {
 			t.Fatalf("run %d: Layout returned %v", run, err)
 		}
 
