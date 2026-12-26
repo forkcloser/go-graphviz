@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"golang.org/x/image/font"
+	"golang.org/x/image/font/sfnt"
 	"golang.org/x/image/math/fixed"
 )
 
@@ -209,11 +210,11 @@ func TestGlyphAllocationFollowsThePage(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		ppem  float64
-		at    fixed.Point26_6
+		at    point
 		drawn bool
 	}{
-		{"across the page", 3000, fixed.Point26_6{X: fixed.I(-1000), Y: fixed.I(1000)}, true},
-		{"off the page", 3001, fixed.Point26_6{X: fixed.I(5000), Y: fixed.I(5000)}, false},
+		{"across the page", 3000, point{-1000, 1000}, true},
+		{"off the page", 3001, point{5000, 5000}, false},
 	} {
 		face, c := largeFace(t, tc.ppem), newCanvas(80, 56)
 
@@ -229,6 +230,67 @@ func TestGlyphAllocationFollowsThePage(t *testing.T) {
 
 		if drawn := covered(c) > 0; drawn != tc.drawn {
 			t.Errorf("%s: drawn: %v; want %v", tc.name, drawn, tc.drawn)
+		}
+	}
+}
+
+// A face scales its font's numbers as sfnt does wherever sfnt's 32 bits
+// hold them: an advance and every point of an outline are sfnt's own 64ths
+// of a pixel, from 7 pixels per em to 4000, on either side of a glyph's
+// origin.
+func TestAFaceScalesAsSfntWhereSfntFits(t *testing.T) {
+	var buf sfnt.Buffer
+
+	for _, ppem := range []float64{7, 12, 13.37, 96, 333.3, 1200, 4000} {
+		face, is := largeFace(t, ppem).(*outlinedFace)
+		if !is {
+			t.Fatal("the face is not one that scales its font")
+		}
+
+		at := fixed.Int26_6(face.ppem)
+
+		for _, char := range "AVgj|W.&" {
+			index, err := face.font.GlyphIndex(&buf, char)
+			if err != nil || index == 0 {
+				t.Fatalf("%q: no glyph: %v", char, err)
+			}
+
+			moved, err := face.font.GlyphAdvance(&buf, index, at, font.HintingNone)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if got, _ := face.advance(char); got != float64(moved)/subpixel {
+				t.Errorf("%q at %g: an advance of %v pixels, sfnt's is %v", char, ppem, got, float64(moved)/subpixel)
+			}
+
+			want, err := face.font.LoadGlyph(&buf, index, at, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			got, found := face.outline(char)
+			if !found || len(got) != len(want) {
+				t.Fatalf("%q at %g: an outline of %d segments, sfnt's has %d", char, ppem, len(got), len(want))
+			}
+
+			negative := false
+
+			for i, segment := range got {
+				for j, arg := range segment.Args {
+					negative = negative || arg.X < 0 || arg.Y < 0
+
+					if face.pixels(arg.X) != float64(want[i].Args[j].X)/subpixel ||
+						face.pixels(arg.Y) != float64(want[i].Args[j].Y)/subpixel {
+						t.Fatalf("%q at %g: segment %d has a point at %v, %v pixels, sfnt's is at %v",
+							char, ppem, i, face.pixels(arg.X), face.pixels(arg.Y), want[i].Args[j])
+					}
+				}
+			}
+
+			if char == 'j' && !negative {
+				t.Error("the j has no point left of or above its origin")
+			}
 		}
 	}
 }
