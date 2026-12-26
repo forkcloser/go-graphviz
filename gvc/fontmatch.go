@@ -3,6 +3,7 @@ package gvc
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -1308,16 +1309,22 @@ func (f *loadedFont) face(size, dpi float64) (font.Face, error) {
 		return cached, nil
 	}
 
+	unitsPerEm := f.font.UnitsPerEm()
+	if unitsPerEm > maxUnitsPerEm {
+		return nil, fmt.Errorf("%w: %s has %d, over %d", ErrFontUnits, f.key, unitsPerEm, maxUnitsPerEm)
+	}
+
 	sized, err := opentype.NewFace(f.font, &opentype.FaceOptions{Size: size, DPI: dpi})
 	if err != nil {
 		return nil, fmt.Errorf("face for %s: %w", f.key, err)
 	}
 
-	// The pixels per em opentype makes the face at.
 	face := &outlinedFace{
 		Face: sized,
 		font: f.font,
-		ppem: fixed.Int26_6(math.Round(size * dpi * subpixel / pointsPerInch)),
+		em:   float64(unitsPerEm),
+		// What opentype makes the face at.
+		ppem: math.Round(size * dpi * subpixel / pointsPerInch),
 	}
 
 	limit := maxFaces
@@ -1334,22 +1341,77 @@ func (f *loadedFont) face(size, dpi float64) (font.Face, error) {
 	return face, nil
 }
 
-// outlinedFace is a face that also gives its glyphs' outlines, for the
-// canvas to fill a glyph too large for a mask.
+// maxUnitsPerEm is the most units OpenType lets an em have. A font's own
+// numbers are read from sfnt at unitSize, which holds to twice as many.
+const maxUnitsPerEm = 16384
+
+// ErrFontUnits is returned by a layout or a render that sets text in a font
+// whose em has more units than OpenType allows, 16,384.
+var ErrFontUnits = errors.New("font with more units per em than OpenType allows")
+
+// outlinedFace is a face that scales its font's numbers itself, and gives
+// its glyphs' outlines for the canvas to fill a glyph too large for a
+// mask. sfnt multiplies a number of the font by the pixels per em in 32
+// bits, both in 64ths, and from the size that product no longer fits what
+// it answers is short by a multiple of 2^32: in a font of 2048 units to the
+// em, an advance of half an em from 32,768 pixels per em, and a point an em
+// from its glyph's origin from 16,384. The face it embeds is sfnt's, for a
+// glyph's mask and for which characters the font has.
 type outlinedFace struct {
 	font.Face
 
 	font *sfnt.Font
-	ppem fixed.Int26_6
-	buf  sfnt.Buffer
+	// em is the font's units per em, and ppem the 64ths of a pixel an em
+	// is drawn at.
+	em, ppem float64
+	buf      sfnt.Buffer
 }
 
-// Kern is how far the pen moves between left and right beside their
-// advances, at the face's size. The face's own Kern gives the font's units
-// for pixels, the same number at every size (it hands sfnt the units per em
+// Kern is the face's kerning in 64ths of a pixel, for whoever has the face
+// as a font.Face.
+func (f *outlinedFace) Kern(left, right rune) fixed.Int26_6 {
+	return fixed.Int26_6(math.Round(f.kerning(left, right) * subpixel))
+}
+
+// unitSize is the size sfnt is asked at for a number as the font has it:
+// as many 64ths of a pixel per em as the em has units, at which its scaling
+// leaves the number as it is.
+func (f *outlinedFace) unitSize() fixed.Int26_6 {
+	return fixed.Int26_6(f.em)
+}
+
+// pixels is units of the font at the face's size, rounded to a 64th of a
+// pixel as sfnt rounds: half an em added away from zero, then the division
+// cut. It is sfnt's answer wherever sfnt's product fits.
+func (f *outlinedFace) pixels(units fixed.Int26_6) float64 {
+	nudge := math.Copysign(math.Trunc(f.em/half), float64(units))
+
+	return math.Trunc((float64(units)*f.ppem+nudge)/f.em) / subpixel
+}
+
+// advance is how far char moves the pen, in pixels, and whether the font
+// has the character: without it, the advance is that of the glyph the font
+// shows for a character it lacks.
+func (f *outlinedFace) advance(char rune) (pixels float64, has bool) {
+	index, err := f.font.GlyphIndex(&f.buf, char)
+	if err != nil {
+		return 0, false
+	}
+
+	units, err := f.font.GlyphAdvance(&f.buf, index, f.unitSize(), font.HintingNone)
+	if err != nil {
+		return 0, false
+	}
+
+	return f.pixels(units), index != 0
+}
+
+// kerning is how far the pen moves between left and right beside their
+// advances, in pixels. The embedded face's Kern gives the font's units for
+// pixels, the same number at every size (it hands sfnt the units per em
 // where sfnt wants the pixels per em), so a kerned label was laid out and
 // drawn at two widths, neither of them the font's.
-func (f *outlinedFace) Kern(left, right rune) fixed.Int26_6 {
+func (f *outlinedFace) kerning(left, right rune) float64 {
 	first, err := f.font.GlyphIndex(&f.buf, left)
 	if err != nil {
 		return 0
@@ -1360,23 +1422,54 @@ func (f *outlinedFace) Kern(left, right rune) fixed.Int26_6 {
 		return 0
 	}
 
-	kern, err := f.font.Kern(&f.buf, first, second, f.ppem, font.HintingNone)
+	units, err := f.font.Kern(&f.buf, first, second, f.unitSize(), font.HintingNone)
 	if err != nil {
 		return 0
 	}
 
-	return kern
+	return f.pixels(units)
 }
 
+// measure is how far text moves the pen, in pixels: font.MeasureString,
+// with this face's advances and kerning.
+func (f *outlinedFace) measure(text string) float64 {
+	total := 0.0
+	previous := rune(-1)
+
+	for _, char := range text {
+		if previous >= 0 {
+			total += f.kerning(previous, char)
+		}
+
+		pixels, _ := f.advance(char)
+		total += pixels
+		previous = char
+	}
+
+	return total
+}
+
+// outline is char's outline in the font's units from the glyph's origin, y
+// downwards and every contour closed, until the face is next asked
+// anything.
 func (f *outlinedFace) outline(char rune) (sfnt.Segments, bool) {
 	index, err := f.font.GlyphIndex(&f.buf, char)
 	if err != nil || index == 0 {
 		return nil, false
 	}
 
-	segments, err := f.font.LoadGlyph(&f.buf, index, f.ppem, nil)
+	segments, err := f.font.LoadGlyph(&f.buf, index, f.unitSize(), nil)
 
 	return segments, err == nil
+}
+
+// masks reports whether the embedded face draws a glyph within box, in the
+// font's units, where the glyph is: whether sfnt's 32 bits hold the glyph's
+// furthest number at the face's size.
+func (f *outlinedFace) masks(box fixed.Rectangle26_6) bool {
+	furthest := max(-box.Min.X, box.Max.X, -box.Min.Y, box.Max.Y)
+
+	return float64(furthest)*f.ppem+f.em/half <= math.MaxInt32
 }
 
 // maxFaces bounds the faces kept of the fonts resolved here. A face keeps
@@ -1756,8 +1849,13 @@ func classify(chars []rune, primary font.Face) (mapped []rune, faces []font.Face
 // pixels at the faces' resolution, points at 72 dpi.
 func advance(runs []textRun) float64 {
 	total := 0.0
+
 	for _, run := range runs {
-		total += float64(font.MeasureString(run.face, run.text)) / fixedOne
+		if sized, is := run.face.(*outlinedFace); is {
+			total += sized.measure(run.text)
+		} else {
+			total += float64(font.MeasureString(run.face, run.text)) / fixedOne
+		}
 	}
 
 	return total

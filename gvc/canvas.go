@@ -49,12 +49,6 @@ const (
 	quadToCubic = 2.0 / 3
 )
 
-// outliner is a face that gives a glyph's outline at the face's size: its
-// segments in 26.6 pixels from the glyph's origin, every contour closed.
-type outliner interface {
-	outline(char rune) (sfnt.Segments, bool)
-}
-
 // point is a position on the canvas, in pixels.
 type point struct{ x, y float64 }
 
@@ -251,66 +245,105 @@ func polygonBounds(polygons [][]point) image.Rectangle {
 // outline instead.
 func (c *canvas) drawString(face font.Face, text string, atX, atY float64, col color.Color) {
 	src := image.NewUniform(col)
-	dot := fixed.Point26_6{
-		X: fixed.Int26_6(math.Round(atX * subpixel)),
-		Y: fixed.Int26_6(math.Round(atY * subpixel)),
-	}
+	// The pen is on a 64th of a pixel, as the faces count, and a float: a
+	// glyph's advance at a large size is past what 32 bits of 64ths hold.
+	pen := point{math.Round(atX*subpixel) / subpixel, math.Round(atY*subpixel) / subpixel}
 	previous := rune(-1)
+
+	kern := func(left, right rune) float64 { return float64(face.Kern(left, right)) / subpixel }
+	if sized, is := face.(*outlinedFace); is {
+		kern = sized.kerning
+	}
 
 	for _, char := range text {
 		if previous >= 0 {
-			dot.X += face.Kern(previous, char)
+			pen.x += kern(previous, char)
 		}
 
-		dot.X += c.drawGlyph(face, char, dot, src)
+		pen.x += c.drawGlyph(face, char, pen, src)
 		previous = char
 	}
 }
 
-// drawGlyph draws char with its origin at dot, and returns its advance.
-func (c *canvas) drawGlyph(face font.Face, char rune, dot fixed.Point26_6, src image.Image) fixed.Int26_6 {
-	// The bounds come first: they cost no mask, and the mask is the size
-	// of the glyph, whatever the page.
-	bounds, advance, ok := face.GlyphBounds(char)
-	if !ok {
-		return advance
-	}
-
-	pixels := (bounds.Max.X - bounds.Min.X).Ceil() * (bounds.Max.Y - bounds.Min.Y).Ceil()
-
-	if outlined, gives := face.(outliner); gives && pixels > maxGlyphMask {
-		if segments, found := outlined.outline(char); found {
-			c.fillOutline(segments, c.origin.add(point{float64(dot.X) / subpixel, float64(dot.Y) / subpixel}), src)
+// drawGlyph draws char with its origin at pen, and returns its advance, in
+// pixels.
+func (c *canvas) drawGlyph(face font.Face, char rune, pen point, src image.Image) float64 {
+	sized, is := face.(*outlinedFace)
+	if !is {
+		_, advance, ok := face.GlyphBounds(char)
+		if ok {
+			c.drawMask(face, char, pen, src)
 		}
 
+		return float64(advance) / subpixel
+	}
+
+	advance, has := sized.advance(char)
+	if !has {
 		return advance
 	}
 
-	if rect, mask, maskp, _, drawn := face.Glyph(dot, char); drawn {
-		corner := c.origin.add(point{float64(rect.Min.X), float64(rect.Min.Y)})
-		transform := f64.Aff3{1, 0, corner.x, 0, 1, corner.y}
-		draw.BiLinear.Transform(c.img, transform, src, rect.Sub(rect.Min), draw.Over,
-			&draw.Options{SrcMask: mask, SrcMaskP: maskp})
+	// The outline comes first: it costs no mask, and the mask is the size
+	// of the glyph, whatever the page.
+	segments, found := sized.outline(char)
+	if !found {
+		return advance
+	}
+
+	box := segments.Bounds()
+	width := math.Ceil(sized.pixels(box.Max.X) - sized.pixels(box.Min.X))
+	height := math.Ceil(sized.pixels(box.Max.Y) - sized.pixels(box.Min.Y))
+
+	if width*height > maxGlyphMask || !sized.masks(box) {
+		c.fillOutline(segments, sized, c.origin.add(pen), src)
+	} else {
+		c.drawMask(face, char, pen, src)
 	}
 
 	return advance
 }
 
-// fillOutline fills a glyph's outline, its origin at origin, with src,
-// rasterizing only the part of the page the outline's bounds cover.
-func (c *canvas) fillOutline(segments sfnt.Segments, origin point, src image.Image) {
+// drawMask draws char as the mask face makes of it, its origin at pen.
+func (c *canvas) drawMask(face font.Face, char rune, pen point, src image.Image) {
+	// The face takes the pen in 32 bits of 64ths of a pixel: it is given
+	// the part of a pixel, and its mask is moved by the whole pixels.
+	whole := point{math.Floor(pen.x), math.Floor(pen.y)}
+	part := fixed.Point26_6{
+		X: fixed.Int26_6(math.Round((pen.x - whole.x) * subpixel)),
+		Y: fixed.Int26_6(math.Round((pen.y - whole.y) * subpixel)),
+	}
+
+	if rect, mask, maskp, _, drawn := face.Glyph(part, char); drawn {
+		corner := c.origin.add(point{whole.x + float64(rect.Min.X), whole.y + float64(rect.Min.Y)})
+		transform := f64.Aff3{1, 0, corner.x, 0, 1, corner.y}
+		draw.BiLinear.Transform(c.img, transform, src, rect.Sub(rect.Min), draw.Over,
+			&draw.Options{SrcMask: mask, SrcMaskP: maskp})
+	}
+}
+
+// fillOutline fills a glyph's outline, in the units of face's font and with
+// its origin at origin, with src, rasterizing only the part of the page the
+// outline's bounds cover.
+func (c *canvas) fillOutline(segments sfnt.Segments, face *outlinedFace, origin point, src image.Image) {
 	// placed is a point of the outline, in pixels from from.
 	placed := func(p fixed.Point26_6, from point) point {
-		return from.add(point{float64(p.X) / subpixel, float64(p.Y) / subpixel})
+		return from.add(point{face.pixels(p.X), face.pixels(p.Y)})
 	}
 
 	bounds := segments.Bounds()
 	topLeft, bottomRight := placed(bounds.Min, origin), placed(bounds.Max, origin)
 
+	// The page cuts the bounds before they are counted in pixels: a glyph's
+	// far side is past what an int holds of them.
+	page := c.img.Bounds()
+	low, high := point{float64(page.Min.X), float64(page.Min.Y)}, point{float64(page.Max.X), float64(page.Max.Y)}
+
 	clip := image.Rect(
-		int(math.Floor(topLeft.x)), int(math.Floor(topLeft.y)),
-		int(math.Ceil(bottomRight.x)), int(math.Ceil(bottomRight.y)),
-	).Intersect(c.img.Bounds())
+		int(math.Floor(min(max(topLeft.x, low.x), high.x))),
+		int(math.Floor(min(max(topLeft.y, low.y), high.y))),
+		int(math.Ceil(min(max(bottomRight.x, low.x), high.x))),
+		int(math.Ceil(min(max(bottomRight.y, low.y), high.y))),
+	)
 	if clip.Empty() {
 		return
 	}

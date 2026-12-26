@@ -89,6 +89,7 @@ var (
 	ErrImageTooLarge = gvc.ErrImageTooLarge
 	ErrPageTooLarge  = gvc.ErrPageTooLarge
 	ErrRotation      = gvc.ErrRotation
+	ErrFontUnits     = gvc.ErrFontUnits
 )
 
 const (
