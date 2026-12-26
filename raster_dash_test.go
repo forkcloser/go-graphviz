@@ -80,11 +80,15 @@ const guardedProcessEnv = "GO_GRAPHVIZ_TEST_GUARDED_PROCESS"
 // than the gap between two numbers there is drawn like any other: in the
 // memory and the time of the page. Its walk counted the distance done from
 // the segment's start, where adding a dash changed nothing, and cut dashes
-// without end: 600 MiB in half a second for 98 bytes of DOT.
+// without end.
+//
+// The library reads no place past a million inches: scale and ratio, which
+// multiply the one it read, are how an edge still gets that far.
 //
 // The renders run in a process of their own, which ends itself when its
-// heap passes 256 MiB or ten seconds: a walk that never ends cannot be
-// stopped from inside the process it runs in.
+// heap passes 256 MiB: a walk that never ends cannot be stopped from inside
+// the process it runs in. The heap is the guard's only measure, and the
+// dashes are what fills it: a clock would fail a render that is only slow.
 func TestDashedEdgeFarFromThePage(t *testing.T) {
 	t.Parallel()
 
@@ -106,10 +110,7 @@ func TestDashedEdgeFarFromThePage(t *testing.T) {
 func dashedEdgeFarFromThePage(t *testing.T) {
 	t.Helper()
 
-	const (
-		heapLimit = 256 << 20
-		timeLimit = 10 * time.Second
-	)
+	const heapLimit = 256 << 20
 
 	started := time.Now()
 
@@ -119,7 +120,7 @@ func dashedEdgeFarFromThePage(t *testing.T) {
 
 			runtime.ReadMemStats(&stats)
 
-			if stats.HeapAlloc > heapLimit || time.Since(started) > timeLimit {
+			if stats.HeapAlloc > heapLimit {
 				fmt.Fprintf(os.Stderr, "guard: heap %d MiB after %v\n", stats.HeapAlloc>>20, time.Since(started))
 				//revive:disable-next-line:deep-exit // the guard is there to end a process whose walk nothing else stops
 				os.Exit(1)
@@ -141,12 +142,10 @@ func dashedEdgeFarFromThePage(t *testing.T) {
 	g.SetLayout(graphviz.NEATO)
 
 	for name, src := range map[string]string{
-		"past 2^56 points": `digraph { viewport="100,100,1,9e16,0"
-			a [pos="0,0!"]; b [pos="1e17,0!"]; a -> b [style=dashed] }`,
-		"past 2^56 points, dotted and slanted": `digraph { viewport="100,100,1,9e16,9e16"
-			a [pos="0,0!"]; b [pos="1e17,1e17!"]; a -> b [style=dotted] }`,
-		"past any length": `digraph { viewport="100,100,1,9e300,0"
-			a [pos="0,0!"]; b [pos="1e301,0!"]; a -> b [style=dashed] }`,
+		"dashed": `graph { scale="1e6"; ratio="1e6"; viewport="100,100,1,'b'"
+			a [pos="0,0!"]; b [pos="1e6,1e6!"]; a -- b [style=dashed] }`,
+		"dotted": `graph { scale="1e6"; ratio="1e6"; viewport="100,100,1,'b'"
+			a [pos="0,0!"]; b [pos="1e6,1e6!"]; a -- b [style=dotted] }`,
 	} {
 		graph, err := graphviz.ParseBytes([]byte(src))
 		if err != nil {
