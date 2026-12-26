@@ -174,6 +174,171 @@ func TestAnIDNoNodeHasIsNoNodeUnderALayoutToo(t *testing.T) {
 	countsOf(t, "the root", g, 2, 2)
 }
 
+// A subgraph takes in the edge of its root that has the ID given, with the
+// edge's two nodes, as CreateSubEdge does, and nothing is made for an ID the
+// root has no edge of between the two. No method did it: Graphviz 16.1.2 took
+// the edge in without the node the subgraph lacked.
+func TestASubgraphTakesInTheEdgeOfAnID(t *testing.T) {
+	ctx := t.Context()
+
+	g, err := graphviz.ParseBytes([]byte(
+		`digraph { subgraph cluster_s { a; b } subgraph cluster_t { c } subgraph cluster_u { } d; a -> c; b -> c; c -> d }`,
+	))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { closeOrError(t, g.Close) })
+
+	c, d := nodeNamed(t, g, "c"), nodeNamed(t, g, "d")
+
+	edge, err := g.FirstOut(c)
+	if err != nil || edge == nil {
+		t.Fatalf("the edge out of c: %v, %v", edge, err)
+	}
+
+	id := idOf(t, edge)
+
+	// One of the edge's nodes in the subgraph, then neither.
+	for name, nodes := range map[string]int{"cluster_t": 1, "cluster_u": 0} {
+		into := subgraphNamed(t, g, name)
+
+		countsOf(t, name+" as parsed", into, nodes, 0)
+
+		// The two nodes the other way round are no edge of a directed graph.
+		var taken *cgraph.Edge
+
+		taken, err = into.CreateSubEdgeByID(id, d, c)
+		if err != nil || taken != nil {
+			t.Errorf("CreateSubEdgeByID on %s from the head to the tail: %v, %v, want none", name, taken, err)
+		}
+
+		taken, err = into.CreateSubEdgeByID(unknownID, c, d)
+		if err != nil || taken != nil {
+			t.Errorf("CreateSubEdgeByID on %s of an ID no edge has: %v, %v, want none", name, taken, err)
+		}
+
+		countsOf(t, name+", nothing taken in", into, nodes, 0)
+
+		for range 2 {
+			taken, err = into.CreateSubEdgeByID(id, c, d)
+			if err != nil || taken == nil {
+				t.Fatalf("CreateSubEdgeByID on %s of the edge's ID: %v, %v", name, taken, err)
+			}
+
+			if got := idOf(t, taken); got != id {
+				t.Errorf("%s took in the edge of ID %d, want %d", name, got, id)
+			}
+
+			countsOf(t, name+", the edge taken in", into, 2, 1)
+		}
+	}
+
+	countsOf(t, "the root", g, 4, 3)
+
+	// Under a layout nothing is taken in, and what is there is found.
+	gv, err := gvc.New(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { closeOrError(t, gv.Close) })
+
+	if err = gv.Layout(ctx, g, "dot"); err != nil {
+		t.Fatalf("Layout: %v", err)
+	}
+
+	t.Cleanup(func() {
+		closeOrError(t, func() error { return gv.FreeLayout(ctx, g) })
+	})
+
+	lacks, has := subgraphNamed(t, g, "cluster_s"), subgraphNamed(t, g, "cluster_t")
+
+	if found, err := has.CreateSubEdgeByID(id, c, d); err != nil || found == nil {
+		t.Errorf("under a layout, CreateSubEdgeByID of an edge the subgraph has: %v, %v", found, err)
+	}
+
+	if _, err := lacks.CreateSubEdgeByID(id, c, d); !errors.Is(err, cgraph.ErrLaidOut) {
+		t.Errorf(
+			"under a layout, CreateSubEdgeByID of an edge the subgraph lacks returned %v, want cgraph.ErrLaidOut",
+			err,
+		)
+	}
+
+	if none, err := lacks.CreateSubEdgeByID(unknownID, c, d); err != nil || none != nil {
+		t.Errorf("under a layout, CreateSubEdgeByID of an ID no edge has: %v, %v, want none", none, err)
+	}
+
+	countsOf(t, "cluster_s", lacks, 2, 0)
+}
+
+// TestASubgraphTakesInAnUndirectedEdgeFromEitherEnd gives the two nodes of an
+// undirected graph's edge the other way round from the way the edge was made:
+// it is the same edge.
+func TestASubgraphTakesInAnUndirectedEdgeFromEitherEnd(t *testing.T) {
+	ctx := t.Context()
+
+	g, err := graphviz.ParseBytes([]byte(`graph { subgraph s { x } subgraph t { y } a -- b }`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { closeOrError(t, g.Close) })
+
+	a, b := nodeNamed(t, g, "a"), nodeNamed(t, g, "b")
+
+	edge, err := g.FirstOut(a)
+	if err != nil || edge == nil {
+		t.Fatalf("the edge out of a: %v, %v", edge, err)
+	}
+
+	id := idOf(t, edge)
+	first, second := subgraphNamed(t, g, "s"), subgraphNamed(t, g, "t")
+
+	taken, err := first.CreateSubEdgeByID(unknownID, b, a)
+	if err != nil || taken != nil {
+		t.Errorf("CreateSubEdgeByID of an ID no edge has: %v, %v, want none", taken, err)
+	}
+
+	taken, err = first.CreateSubEdgeByID(id, b, a)
+	if err != nil || taken == nil {
+		t.Fatalf("CreateSubEdgeByID of the edge's ID, its nodes exchanged: %v, %v", taken, err)
+	}
+
+	if got := idOf(t, taken); got != id {
+		t.Errorf("s took in the edge of ID %d, want %d", got, id)
+	}
+
+	countsOf(t, "s, the edge taken in", first, 3, 1)
+
+	// Under a layout the edge is refused, and taken in once the layout is freed.
+	gv, err := gvc.New(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { closeOrError(t, gv.Close) })
+
+	if err = gv.Layout(ctx, g, "dot"); err != nil {
+		t.Fatalf("Layout: %v", err)
+	}
+
+	if _, err = second.CreateSubEdgeByID(id, b, a); !errors.Is(err, cgraph.ErrLaidOut) {
+		t.Errorf("under a layout, CreateSubEdgeByID with the nodes exchanged returned %v, want cgraph.ErrLaidOut", err)
+	}
+
+	if err = gv.FreeLayout(ctx, g); err != nil {
+		t.Fatalf("FreeLayout: %v", err)
+	}
+
+	taken, err = second.CreateSubEdgeByID(id, b, a)
+	if err != nil || taken == nil {
+		t.Fatalf("the layout freed, CreateSubEdgeByID with the nodes exchanged: %v, %v", taken, err)
+	}
+
+	countsOf(t, "t, the edge taken in", second, 3, 1)
+}
+
 // objectIDParsed is objectIDSource parsed: the graph, its nodes a and b, and
 // its subgraph.
 type objectIDParsed struct {

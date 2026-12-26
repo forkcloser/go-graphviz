@@ -214,33 +214,10 @@ func (g *Graph) NodeByName(name string) (*Node, error) {
 // Graphviz makes no node by ID. While a graph of its root has a layout no
 // node is taken in: the error is ErrLaidOut.
 func (g *Graph) CreateSubNodeByID(id ID) (*Node, error) {
-	self, want := g.wasm, uint64(id)
+	want := uint64(id)
 
-	var res *wasm.Node
-
-	err := wasm.Exclusive(context.Background(), func(ctx context.Context) error {
-		var err error
-
-		res, err = foundOrCreated(ctx, self, func(ctx context.Context, create int) (*wasm.Node, error) {
-			return self.IdNode(ctx, want, create)
-		})
-		if !errors.Is(err, ErrLaidOut) {
-			return err
-		}
-
-		// The layout refused what the subgraph does not have: with no such
-		// node in the root either, there was nothing to take in.
-		root, err := wasm.Root(ctx, self)
-		if err != nil {
-			return err
-		}
-
-		known, err := root.IdNode(ctx, want, 0)
-		if err != nil || known == nil {
-			return err
-		}
-
-		return ErrLaidOut
+	res, err := takeInByID(g.wasm, func(ctx context.Context, in *wasm.Graph, create int) (*wasm.Node, error) {
+		return in.IdNode(ctx, want, create)
 	})
 	if err != nil {
 		return nil, err
@@ -365,6 +342,25 @@ func (g *Graph) CreateSubEdge(e *Edge) (*Edge, error) {
 
 	res, err := findOrCreate(self, func(ctx context.Context, create int) (*wasm.Edge, error) {
 		return self.SubEdge(ctx, edge, create)
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return toEdge(res), nil
+}
+
+// CreateSubEdgeByID is CreateSubEdge for an edge known by its ID: it returns
+// the edge of that ID between the two nodes as an edge of the subgraph, which
+// takes it in from its root, with its two nodes, when it does not have it,
+// and nil when the root has no such edge. Graphviz makes no edge by ID. While
+// a graph of its root has a layout no edge is taken in: the error is
+// ErrLaidOut.
+func (g *Graph) CreateSubEdgeByID(id ID, start, end *Node) (*Edge, error) {
+	tail, head, want := start.getWasm(), end.getWasm(), uint64(id)
+
+	res, err := takeInByID(g.wasm, func(ctx context.Context, in *wasm.Graph, create int) (*wasm.Edge, error) {
+		return in.IdEdge(ctx, tail, head, want, create)
 	})
 	if err != nil {
 		return nil, err
@@ -1397,6 +1393,42 @@ func findOrCreate[T any](
 		res, err = foundOrCreated(ctx, graph, find)
 
 		return err
+	})
+
+	return res, err
+}
+
+// takeInByID returns what find gives on graph when told to create: the
+// object of an ID, which a subgraph takes in from its root. Under a layout,
+// which refuses what graph does not have, an ID its root has no object of is
+// nothing to take in, and the answer is nil as without a layout.
+func takeInByID[T any](
+	graph *wasm.Graph,
+	find func(ctx context.Context, in *wasm.Graph, create int) (*T, error),
+) (*T, error) {
+	var res *T
+
+	err := wasm.Exclusive(context.Background(), func(ctx context.Context) error {
+		var err error
+
+		res, err = foundOrCreated(ctx, graph, func(ctx context.Context, create int) (*T, error) {
+			return find(ctx, graph, create)
+		})
+		if !errors.Is(err, ErrLaidOut) {
+			return err
+		}
+
+		root, err := wasm.Root(ctx, graph)
+		if err != nil {
+			return err
+		}
+
+		known, err := find(ctx, root, 0)
+		if err != nil || known == nil {
+			return err
+		}
+
+		return ErrLaidOut
 	})
 
 	return res, err
