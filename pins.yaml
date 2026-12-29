@@ -31,13 +31,13 @@ pins:
     renovate: github-releases packcloser/graphviz
     extract-version: ^v(?<version>.+)$
     versioning: regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)\.(?<build>\d+)$
-    version: 16.1.3.3
+    version: 16.1.3.4
     url: https://github.com/packcloser/graphviz/releases/download/v${version}/graphviz-wasm32-wasip1.tar.gz
     verify: github-attestation packcloser/graphviz farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
-      version: 16.1.3.3
-      source: bda96291754ed4656afcaca40e11e42e971af58e2d788ab6237f19f8b65ce3e7
-      sha256: e78acbeabbb88c2153514574234226bb682ff587abe7f45d5d5209077bd600fc
+      version: 16.1.3.4
+      source: c0d75b304f5cff822a35d2d34d67eeab99b4dfbdddab82e498608aaf7d7185c3
+      sha256: c7d4b22f249dc5fb7f36fb5e03e651304f31815d6586ba25eb1ae9d858a53114
   - name: wasi-sdk-linux-amd64
     renovate: github-releases WebAssembly/wasi-sdk
     extract-version: ^wasi-sdk-(?<version>\d+)$
@@ -102,54 +102,54 @@ pins:
     renovate: github-releases packcloser/graphviz
     extract-version: ^v(?<version>.+)$
     versioning: regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)\.(?<build>\d+)$
-    version: 16.1.3.3
+    version: 16.1.3.4
     url: https://github.com/packcloser/graphviz/releases/download/v${version}/graphviz-linux-amd64.tar.gz
     verify: github-attestation packcloser/graphviz farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
-      version: 16.1.3.3
-      source: d7ec5bc220e5afa91f82950636d8fa5d3255c3c9ae587d03c84f08a68664e4e2
-      sha256: 5dea7b513d082cfb6cbb04186b019ed2f8893cc873c01b6484bce32211d45516
+      version: 16.1.3.4
+      source: 8efee4992008f624541d55ce7f4213cfdbd626cd9419840e36cf7351f173257d
+      sha256: df90d601524327fd1b73720d26e4550c84d5fe308e9946b170ae14227a6f642d
   - name: dot-linux-arm64
     renovate: github-releases packcloser/graphviz
     extract-version: ^v(?<version>.+)$
     versioning: regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)\.(?<build>\d+)$
-    version: 16.1.3.3
+    version: 16.1.3.4
     url: https://github.com/packcloser/graphviz/releases/download/v${version}/graphviz-linux-arm64.tar.gz
     verify: github-attestation packcloser/graphviz farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
-      version: 16.1.3.3
-      source: cadd3ffb100a336ed253c6d96cf1bacd5fa21772787cc15df4e3bcf443c5f8b4
-      sha256: 4a69cd4f13253feb153a177837d0a73c737039984184d2a0ebd6e5ea6d4b3e31
+      version: 16.1.3.4
+      source: 4ec3954c4f97eaa8057201b3524dc150b6274ac44b48852d419608ebe6b22a47
+      sha256: ad6ac26fbdc68ae008414ae9dfe99480b5b6b6677c5597d23a91c31403d0c765
   - name: dot-darwin-arm64
     renovate: github-releases packcloser/graphviz
     extract-version: ^v(?<version>.+)$
     versioning: regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)\.(?<build>\d+)$
-    version: 16.1.3.3
+    version: 16.1.3.4
     url: https://github.com/packcloser/graphviz/releases/download/v${version}/graphviz-darwin-arm64.tar.gz
     verify: github-attestation packcloser/graphviz farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
-      version: 16.1.3.3
-      source: e66929d634f1e0037128e143e74daf07b741af0075b424e729a32230d322458a
-      sha256: d51e9f1af63b626762c170ed36c72fccffe675867fc466c80061255586cccbd8
+      version: 16.1.3.4
+      source: 69bbeba0348c7a463a7af459d56ae41ee2c5fefb2a644b1a5dd1ef13d87c4afb
+      sha256: 0a6f2221531a0af1a51870a23986e32af70dcca2b004df829fe10dd44c31a189
   - name: dot-windows-amd64
     renovate: github-releases packcloser/graphviz
     extract-version: ^v(?<version>.+)$
     versioning: regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)\.(?<build>\d+)$
-    version: 16.1.3.3
+    version: 16.1.3.4
     url: https://github.com/packcloser/graphviz/releases/download/v${version}/graphviz-windows-amd64.tar.gz
     verify: github-attestation packcloser/graphviz farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
-      version: 16.1.3.3
-      source: 0c0c77bed59e087e911831daa18bf3c5186816c8012c5cf2a692d7063c966ecd
-      sha256: d47e7acda095aed198ac987c7cf175ea6b880e12a3ff36b45d3167aa15581bc8
+      version: 16.1.3.4
+      source: 06a4e98bcdb59a3a214a79ff856c8ca2663348dd97d591cf0695bd7d43d81fba
+      sha256: bd9da2c8741c24b23dc6bdf13307798e9b7be53ebde37027b9762a3e857e99e6
   - name: dot-windows-arm64
     renovate: github-releases packcloser/graphviz
     extract-version: ^v(?<version>.+)$
     versioning: regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)\.(?<build>\d+)$
-    version: 16.1.3.3
+    version: 16.1.3.4
     url: https://github.com/packcloser/graphviz/releases/download/v${version}/graphviz-windows-arm64.tar.gz
     verify: github-attestation packcloser/graphviz farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
-      version: 16.1.3.3
-      source: d981b2de223a239ff4094e47e5561d0fa5f6657695d870d10c605b2136291c45
-      sha256: 2c15cda3c9880d2dbbd87b998022ddb74d7f17074f2d5be1a6f1c0a14d5455cc
+      version: 16.1.3.4
+      source: 42e2a22ba7263d426fbee2e3d1163b29b24b11592f8bbbbe0b2b6b593fdfdce5
+      sha256: 5482b5c65d229a975c200d6b29b18cbe6f26a6fddae87b65e900b481017ce66c

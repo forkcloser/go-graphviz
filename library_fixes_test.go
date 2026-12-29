@@ -2,6 +2,7 @@ package graphviz_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -732,7 +733,9 @@ func drawnOneWay(t *testing.T, engine, text string) {
 }
 
 // A dot layout that is freed leaves nothing in the module for an edge that
-// enters a cluster. Each such edge left about 190 bytes a layout.
+// enters a cluster, a node of a min rank set among its ends or not. Each such
+// edge left about 190 bytes a layout, and the one turned round for the rank
+// set 280.
 func TestADotLayoutFreedLeavesNothingForAnEdgeIntoACluster(t *testing.T) {
 	if !alone(t) {
 		return
@@ -747,26 +750,281 @@ func TestADotLayoutFreedLeavesNothingForAnEdgeIntoACluster(t *testing.T) {
 
 	t.Cleanup(func() { closeOrError(t, c.Close) })
 
-	g, err := graphviz.ParseBytes(
-		[]byte(`digraph { subgraph cluster_x { d } subgraph cluster_y { e } b -> d; c -> d; b -> e }`),
-	)
+	for _, text := range []string{
+		`digraph { subgraph cluster_x { d } subgraph cluster_y { e } b -> d; c -> d; b -> e }`,
+		`digraph { subgraph cluster_1 { label="C1"; n5; n3; } { rank=min; n2; n5; } n4 -> n3; n3 -> n2 [tailport=c]; }`,
+	} {
+		g, err := graphviz.ParseBytes([]byte(text))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		growth := memoryGrowth(2000, func() {
+			if err := c.Layout(ctx, g, "dot"); err != nil {
+				t.Fatal(err)
+			}
+
+			if err := c.FreeLayout(ctx, g); err != nil {
+				t.Fatal(err)
+			}
+		})
+
+		if growth != 0 {
+			t.Errorf("%s: memory grew %d KiB over 2000 layouts made and freed", text, growth/1024)
+		}
+
+		closeOrError(t, g.Close)
+	}
+}
+
+// A dot layout that fails with ordering set leaves nothing in the module.
+// The edges that held the order of a node dot had put in no rank yet stayed,
+// 280 bytes each.
+func TestADotLayoutThatFailsLeavesNothingWithOrdering(t *testing.T) {
+	if !alone(t) {
+		return
+	}
+
+	ctx := t.Context()
+
+	c, err := gvc.New(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	t.Cleanup(func() { closeOrError(t, g.Close) })
+	t.Cleanup(func() { closeOrError(t, c.Close) })
 
+	text := []byte(`digraph P3191 {
+  ordering=out; concentrate=true;
+  subgraph cluster_1 {
+    label="C1"; n4; n1;
+    n2 -> n0 [label="L1", tailport=s, headport=s];
+    subgraph cluster_2 { n3; n3 -> n2; }
+  }
+  { rank=source; n2; n1; }
+  { rank=same; n0; n4; }
+  { n3; }
+  n0 -> n0 [label="L3", weight=2];
+  n3 -> n2;
+  n2 -> n1 [tailport=s];
+  n0 -> n1;
+}`)
+
+	// The graph is read anew each time: a second layout of one that failed
+	// is not the first.
 	growth := memoryGrowth(2000, func() {
-		if err := c.Layout(ctx, g, "dot"); err != nil {
+		g, err := graphviz.ParseBytes(text)
+		if err != nil {
 			t.Fatal(err)
+		}
+
+		err = c.Layout(ctx, g, "dot")
+		if !errors.Is(err, cgraph.ErrGraphviz) || !strings.Contains(err.Error(), "not in rank range") {
+			t.Fatalf("Layout returned %v, want Graphviz's error for a node out of the rank range", err)
 		}
 
 		if err := c.FreeLayout(ctx, g); err != nil {
 			t.Fatal(err)
 		}
+
+		closeOrError(t, g.Close)
 	})
 
 	if growth != 0 {
-		t.Errorf("memory grew %d KiB over 2000 layouts made and freed", growth/1024)
+		t.Errorf("memory grew %d KiB over 2000 layouts that failed", growth/1024)
+	}
+}
+
+// plainOf lays text out with engine and returns the drawing in the plain
+// format.
+func plainOf(ctx context.Context, t *testing.T, c *gvc.Context, engine, text string) string {
+	t.Helper()
+
+	g, err := graphviz.ParseBytes([]byte(text))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer closeOrError(t, g.Close)
+
+	if err := c.Layout(ctx, g, engine); err != nil {
+		t.Fatalf("%s: Layout returned %v", text, err)
+	}
+
+	var out bytes.Buffer
+	if err := c.RenderData(ctx, g, "plain", &out); err != nil {
+		t.Fatalf("%s: RenderData returned %v", text, err)
+	}
+
+	if err := c.FreeLayout(ctx, g); err != nil {
+		t.Errorf("%s: FreeLayout returned %v", text, err)
+	}
+
+	return out.String()
+}
+
+// With concentrate, dot draws a graph the same way whatever else the process
+// holds. The arrowhead of an edge drawn for edges both ways came from an edge
+// found by the address of its nodes' names, and the drawing was another
+// beside a graph that was only open.
+func TestDotDrawsAConcentratedGraphOneWay(t *testing.T) {
+	if !alone(t) {
+		return
+	}
+
+	ctx := t.Context()
+
+	c, err := gvc.New(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { closeOrError(t, c.Close) })
+
+	const text = `digraph P2240 {
+  ordering=out; concentrate=true;
+  n0 -> n0 [label="L2", sametail=t1];
+  n1 -> n0 [weight=1, dir=none, headlabel="h"];
+  n0 -> n1 [minlen=0, headlabel="h"];
+  n0 -> n1 [label="L5", weight=5, constraint=false];
+  n1 -> n0;
+  n2 -> n3 [headport=n];
+  n0 -> n0 [dir=none, headlabel="h"];
+}`
+
+	first := plainOf(ctx, t, c, "dot", text)
+
+	other, err := graphviz.ParseBytes([]byte(`digraph { q -> x }`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	beside := plainOf(ctx, t, c, "dot", text)
+
+	closeOrError(t, other.Close)
+
+	if beside != first {
+		t.Errorf("beside an open graph the drawing is:\n%s\nand alone:\n%s", beside, first)
+	}
+}
+
+// neato's mode=hier counts a len below 1 as 1: the two ends of such an edge
+// stand apart, and the drawing keeps its proportions under levelsgap. They
+// stood at one place, and with a levelsgap the drawing was 724 inches wide.
+func TestNeatoHierCountsAShortLenAsOne(t *testing.T) {
+	if !alone(t) {
+		return
+	}
+
+	ctx := t.Context()
+
+	c, err := gvc.New(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { closeOrError(t, c.Close) })
+
+	for _, text := range []string{
+		`digraph { mode=hier; a -> b [len=3]; a -> c [len=0.5]; }`,
+		`digraph { mode=hier; levelsgap=0.5; a -> b [len=3]; a -> c [len=0.5]; }`,
+	} {
+		plain := plainOf(ctx, t, c, "neato", text)
+
+		var width, ax, ay, cx, cy float64
+
+		for line := range strings.Lines(plain) {
+			// Sscanf fails on every line but the one it is for, which is what is wanted of it.
+			_, _ = fmt.Sscanf(line, "graph 1 %g", &width)
+			_, _ = fmt.Sscanf(line, "node a %g %g", &ax, &ay)
+			_, _ = fmt.Sscanf(line, "node c %g %g", &cx, &cy)
+		}
+
+		if width == 0 || width > 10 || (ax == cx && ay == cy) {
+			t.Errorf("%s: %g inches wide, a at %g,%g and c at %g,%g, in:\n%s", text, width, ax, ay, cx, cy, plain)
+		}
+	}
+}
+
+// dot draws every edge between two nodes of rank 1 when another edge has a
+// label. It read the rank above from before the first rank: the router
+// failed, and three of the four edges between n0 and n2 were not drawn.
+func TestDotDrawsEveryEdgeBetweenTwoNodesOfRankOne(t *testing.T) {
+	if !alone(t) {
+		return
+	}
+
+	ctx := t.Context()
+
+	c, err := gvc.New(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { closeOrError(t, c.Close) })
+
+	plain := plainOf(ctx, t, c, "dot", `digraph P10595 {
+  concentrate=true;
+  subgraph cluster_1 { n1; n3; n0 -> n5 [dir=back]; { rank=same; n2; n0; } }
+  { rank=sink; n6; }
+  n6 -> n1 [tailport=c, weight=5];
+  n1 -> n4 [minlen=2];
+  n4 -> n1 [minlen=0];
+  n4 -> n6 [label="L8"];
+  n0 -> n2;
+  n2 -> n0 [tailport=s, headport=n, weight=100];
+  n2 -> n4 [headport=w, constraint=false];
+  n4 -> n2;
+  n0 -> n2 [minlen=3];
+  n2 -> n0 [tailport=ne, samehead=h1];
+}`)
+	if edges := strings.Count(plain, "\nedge "); edges != 11 {
+		t.Errorf("the drawing has %d edges of the graph's 11, in:\n%s", edges, plain)
+	}
+}
+
+// dot places an xlabel in a graph that has a label with a height and no
+// width, a line break alone here. The module stopped on an assertion.
+func TestDotPlacesAnXlabelBesideALabelWithNoWidth(t *testing.T) {
+	if !alone(t) {
+		return
+	}
+
+	ctx := t.Context()
+
+	c, err := gvc.New(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { closeOrError(t, c.Close) })
+
+	for _, text := range []string{
+		`digraph { a -> b [label="\n"]; c -> d [xlabel="x"]; }`,
+		`digraph { a -> b [label="\l\r"]; c -> d [xlabel="x"]; }`,
+	} {
+		g, err := graphviz.ParseBytes([]byte(text))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if err := c.Layout(ctx, g, "dot"); err != nil {
+			t.Fatalf("%s: Layout returned %v", text, err)
+		}
+
+		var out bytes.Buffer
+		if err := c.RenderData(ctx, g, "dot", &out); err != nil {
+			t.Fatalf("%s: RenderData returned %v", text, err)
+		}
+
+		if !strings.Contains(out.String(), "xlp=") {
+			t.Errorf("%s: the xlabel has no place in:\n%s", text, out.String())
+		}
+
+		if err := c.FreeLayout(ctx, g); err != nil {
+			t.Errorf("%s: FreeLayout returned %v", text, err)
+		}
+
+		closeOrError(t, g.Close)
 	}
 }
