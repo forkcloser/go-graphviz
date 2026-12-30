@@ -34,14 +34,17 @@ typedef struct { int len; void *data; } GoSlice;
 typedef struct { void *t; void *v; } GoInterface;
 
 static GoString *newStringWithLength(char *src, int length) {
-  GoString *ret = (GoString *)malloc(sizeof(GoString));
+  GoString *ret = (GoString *)bridge_alloc(sizeof(GoString));
   ret->p = src;
   ret->n = length;
   return ret;
 }
 
+// A string Graphviz does not have is NULL, the value of an attribute that is
+// not there for one: it is the empty string, where strlen would read address
+// 0 and hand out what lies there.
 static GoString *newString(char *src) {
-  return newStringWithLength(src, strlen(src));
+  return newStringWithLength(src, src == NULL ? 0 : strlen(src));
 }
 
 static void to_string_ptr(void *arg) {
@@ -51,7 +54,7 @@ static void to_string_ptr(void *arg) {
 
 static void to_string_ptr_with_length(void *arg, int length) {
   char **strptr = (char **)arg;
-  *(void **)arg = newStringWithLength(*strptr, length);
+  *(void **)arg = newStringWithLength(*strptr, *strptr == NULL ? 0 : length);
 }
 WASM_IMPORT(wasm_bridge_UserRef)
 int wasm_bridge_UserRef(GoString * arg0);
@@ -316,7 +319,7 @@ void wasm_bridge_RenderEngine_Textspan(GVJ_t * arg0, pointf * arg1, textspan_t *
 
 void RenderEngine_Textspan(GVJ_t * _arg0, pointf _arg1, textspan_t * _arg2) {
   GVJ_t * arg0 = (GVJ_t *)_arg0;
-  void *arg1 = malloc(sizeof(_arg1));
+  void *arg1 = bridge_alloc(sizeof(_arg1));
   memcpy(arg1, &_arg1, sizeof(_arg1));
   textspan_t * arg2 = (textspan_t *)_arg2;
   return wasm_bridge_RenderEngine_Textspan(
@@ -342,13 +345,13 @@ WASM_IMPORT(wasm_bridge_RenderEngine_Ellipse)
 void wasm_bridge_RenderEngine_Ellipse(GVJ_t * arg0, GoSlice * arg1, int arg2);
 
 void RenderEngine_Ellipse(GVJ_t * _arg0, pointf * _arg1, int _arg2) {
-  GVJ_t * arg0 = (GVJ_t *)_arg0;GoSlice *arg1 = (GoSlice *)malloc(sizeof(GoSlice));
+  GVJ_t * arg0 = (GVJ_t *)_arg0;GoSlice *arg1 = (GoSlice *)bridge_alloc(sizeof(GoSlice));
   int arg1_length = 2;
   arg1->len = arg1_length;
-  void **arg1_data = (void **)malloc(8 * arg1_length);
+  void **arg1_data = (void **)bridge_alloc(8 * arg1_length);
   arg1->data = arg1_data;
   for (int i = 0; i < arg1_length; i++) {
-  void *v = malloc(sizeof(_arg1[i]));
+  void *v = bridge_alloc(sizeof(_arg1[i]));
   memcpy(v, &_arg1[i], sizeof(_arg1[i]));
     *arg1_data = (void *)v;
     arg1_data += 2; // move data header address by 2 word (8 bytes).
@@ -365,13 +368,13 @@ WASM_IMPORT(wasm_bridge_RenderEngine_Polygon)
 void wasm_bridge_RenderEngine_Polygon(GVJ_t * arg0, GoSlice * arg1, unsigned long int arg2, int arg3);
 
 void RenderEngine_Polygon(GVJ_t * _arg0, pointf * _arg1, unsigned long int _arg2, int _arg3) {
-  GVJ_t * arg0 = (GVJ_t *)_arg0;GoSlice *arg1 = (GoSlice *)malloc(sizeof(GoSlice));
+  GVJ_t * arg0 = (GVJ_t *)_arg0;GoSlice *arg1 = (GoSlice *)bridge_alloc(sizeof(GoSlice));
   int arg1_length = _arg2;
   arg1->len = arg1_length;
-  void **arg1_data = (void **)malloc(8 * arg1_length);
+  void **arg1_data = (void **)bridge_alloc(8 * arg1_length);
   arg1->data = arg1_data;
   for (int i = 0; i < arg1_length; i++) {
-  void *v = malloc(sizeof(_arg1[i]));
+  void *v = bridge_alloc(sizeof(_arg1[i]));
   memcpy(v, &_arg1[i], sizeof(_arg1[i]));
     *arg1_data = (void *)v;
     arg1_data += 2; // move data header address by 2 word (8 bytes).
@@ -390,13 +393,13 @@ WASM_IMPORT(wasm_bridge_RenderEngine_Beziercurve)
 void wasm_bridge_RenderEngine_Beziercurve(GVJ_t * arg0, GoSlice * arg1, unsigned long int arg2, int arg3);
 
 void RenderEngine_Beziercurve(GVJ_t * _arg0, pointf * _arg1, unsigned long int _arg2, int _arg3) {
-  GVJ_t * arg0 = (GVJ_t *)_arg0;GoSlice *arg1 = (GoSlice *)malloc(sizeof(GoSlice));
+  GVJ_t * arg0 = (GVJ_t *)_arg0;GoSlice *arg1 = (GoSlice *)bridge_alloc(sizeof(GoSlice));
   int arg1_length = _arg2;
   arg1->len = arg1_length;
-  void **arg1_data = (void **)malloc(8 * arg1_length);
+  void **arg1_data = (void **)bridge_alloc(8 * arg1_length);
   arg1->data = arg1_data;
   for (int i = 0; i < arg1_length; i++) {
-  void *v = malloc(sizeof(_arg1[i]));
+  void *v = bridge_alloc(sizeof(_arg1[i]));
   memcpy(v, &_arg1[i], sizeof(_arg1[i]));
     *arg1_data = (void *)v;
     arg1_data += 2; // move data header address by 2 word (8 bytes).
@@ -415,13 +418,13 @@ WASM_IMPORT(wasm_bridge_RenderEngine_Polyline)
 void wasm_bridge_RenderEngine_Polyline(GVJ_t * arg0, GoSlice * arg1, unsigned long int arg2);
 
 void RenderEngine_Polyline(GVJ_t * _arg0, pointf * _arg1, unsigned long int _arg2) {
-  GVJ_t * arg0 = (GVJ_t *)_arg0;GoSlice *arg1 = (GoSlice *)malloc(sizeof(GoSlice));
+  GVJ_t * arg0 = (GVJ_t *)_arg0;GoSlice *arg1 = (GoSlice *)bridge_alloc(sizeof(GoSlice));
   int arg1_length = _arg2;
   arg1->len = arg1_length;
-  void **arg1_data = (void **)malloc(8 * arg1_length);
+  void **arg1_data = (void **)bridge_alloc(8 * arg1_length);
   arg1->data = arg1_data;
   for (int i = 0; i < arg1_length; i++) {
-  void *v = malloc(sizeof(_arg1[i]));
+  void *v = bridge_alloc(sizeof(_arg1[i]));
   memcpy(v, &_arg1[i], sizeof(_arg1[i]));
     *arg1_data = (void *)v;
     arg1_data += 2; // move data header address by 2 word (8 bytes).
@@ -451,13 +454,13 @@ void wasm_bridge_RenderEngine_LibraryShape(GVJ_t * arg0, GoString * arg1, GoSlic
 
 void RenderEngine_LibraryShape(GVJ_t * _arg0, char * _arg1, pointf * _arg2, unsigned long int _arg3, int _arg4) {
   GVJ_t * arg0 = (GVJ_t *)_arg0;
-  GoString *arg1 = newString(_arg1);GoSlice *arg2 = (GoSlice *)malloc(sizeof(GoSlice));
+  GoString *arg1 = newString(_arg1);GoSlice *arg2 = (GoSlice *)bridge_alloc(sizeof(GoSlice));
   int arg2_length = _arg3;
   arg2->len = arg2_length;
-  void **arg2_data = (void **)malloc(8 * arg2_length);
+  void **arg2_data = (void **)bridge_alloc(8 * arg2_length);
   arg2->data = arg2_data;
   for (int i = 0; i < arg2_length; i++) {
-  void *v = malloc(sizeof(_arg2[i]));
+  void *v = bridge_alloc(sizeof(_arg2[i]));
   memcpy(v, &_arg2[i], sizeof(_arg2[i]));
     *arg2_data = (void *)v;
     arg2_data += 2; // move data header address by 2 word (8 bytes).
@@ -477,7 +480,7 @@ WASM_IMPORT(wasm_bridge_TextLayoutEngine_TextLayout)
 bool wasm_bridge_TextLayoutEngine_TextLayout(textspan_t * arg0, GoSlice * arg1);
 
 bool TextLayoutEngine_TextLayout(textspan_t * _arg0, char ** _arg1) {
-  textspan_t * arg0 = (textspan_t *)_arg0;GoSlice *arg1 = (GoSlice *)malloc(sizeof(GoSlice));
+  textspan_t * arg0 = (textspan_t *)_arg0;GoSlice *arg1 = (GoSlice *)bridge_alloc(sizeof(GoSlice));
   int arg1_length = 0;
   // A NULL-terminated array may itself be NULL (Graphviz passes a text
   // layout's fontpath only when verbose); scanning it would read address 0.
@@ -485,7 +488,7 @@ bool TextLayoutEngine_TextLayout(textspan_t * _arg0, char ** _arg1) {
     arg1_length++;
   }
   arg1->len = arg1_length;
-  void **arg1_data = (void **)malloc(8 * arg1_length);
+  void **arg1_data = (void **)bridge_alloc(8 * arg1_length);
   arg1->data = arg1_data;
   for (int i = 0; i < arg1_length; i++) {
   GoString *v = newString(_arg1[i]);
@@ -504,7 +507,7 @@ void wasm_bridge_LoadImageEngine_LoadImage(GVJ_t * arg0, usershape_t * arg1, box
 void LoadImageEngine_LoadImage(GVJ_t * _arg0, usershape_t * _arg1, boxf _arg2, bool _arg3) {
   GVJ_t * arg0 = (GVJ_t *)_arg0;
   usershape_t * arg1 = (usershape_t *)_arg1;
-  void *arg2 = malloc(sizeof(_arg2));
+  void *arg2 = bridge_alloc(sizeof(_arg2));
   memcpy(arg2, &_arg2, sizeof(_arg2));
   bool arg3 = (bool)_arg3;
   return wasm_bridge_LoadImageEngine_LoadImage(
@@ -1000,7 +1003,7 @@ int wasm_bridge_get_API_loadimage() {
 
 WASM_EXPORT(wasm_bridge_new_Record)
 void *wasm_bridge_new_Record() {
-  void *ret = malloc(sizeof(Agrec_t));
+  void *ret = bridge_alloc(sizeof(Agrec_t));
   memset(ret, 0, sizeof(Agrec_t));
   return ret;
 }
@@ -1018,7 +1021,7 @@ void wasm_bridge_set_Record_name(Agrec_t *recv, void * v) {
 
 WASM_EXPORT(wasm_bridge_new_Tag)
 void *wasm_bridge_new_Tag() {
-  void *ret = malloc(sizeof(Agtag_t));
+  void *ret = bridge_alloc(sizeof(Agtag_t));
   memset(ret, 0, sizeof(Agtag_t));
   return ret;
 }
@@ -1036,14 +1039,14 @@ void wasm_bridge_set_Tag_id(Agtag_t *recv, unsigned long long int v) {
 
 WASM_EXPORT(wasm_bridge_new_SubNode)
 void *wasm_bridge_new_SubNode() {
-  void *ret = malloc(sizeof(Agsubnode_t));
+  void *ret = bridge_alloc(sizeof(Agsubnode_t));
   memset(ret, 0, sizeof(Agsubnode_t));
   return ret;
 }
 
 WASM_EXPORT(wasm_bridge_new_Node)
 void *wasm_bridge_new_Node() {
-  void *ret = malloc(sizeof(Agnode_t));
+  void *ret = bridge_alloc(sizeof(Agnode_t));
   memset(ret, 0, sizeof(Agnode_t));
   return ret;
 }
@@ -1061,14 +1064,14 @@ void wasm_bridge_set_Node_root(Agnode_t *recv, void * v) {
 
 WASM_EXPORT(wasm_bridge_new_Edge)
 void *wasm_bridge_new_Edge() {
-  void *ret = malloc(sizeof(Agedge_t));
+  void *ret = bridge_alloc(sizeof(Agedge_t));
   memset(ret, 0, sizeof(Agedge_t));
   return ret;
 }
 
 WASM_EXPORT(wasm_bridge_new_GraphDescriptor)
 void *wasm_bridge_new_GraphDescriptor() {
-  void *ret = malloc(sizeof(Agdesc_t));
+  void *ret = bridge_alloc(sizeof(Agdesc_t));
   memset(ret, 0, sizeof(Agdesc_t));
   return ret;
 }
@@ -1108,14 +1111,14 @@ void wasm_bridge_set_GraphDescriptor_maingraph(Agdesc_t *recv, unsigned long int
 
 WASM_EXPORT(wasm_bridge_new_IDAllocator)
 void *wasm_bridge_new_IDAllocator() {
-  void *ret = malloc(sizeof(Agiddisc_t));
+  void *ret = bridge_alloc(sizeof(Agiddisc_t));
   memset(ret, 0, sizeof(Agiddisc_t));
   return ret;
 }
 
 WASM_EXPORT(wasm_bridge_new_ClientDiscipline)
 void *wasm_bridge_new_ClientDiscipline() {
-  void *ret = malloc(sizeof(Agdisc_t));
+  void *ret = bridge_alloc(sizeof(Agdisc_t));
   memset(ret, 0, sizeof(Agdisc_t));
   return ret;
 }
@@ -1133,7 +1136,7 @@ void wasm_bridge_set_ClientDiscipline_id(Agdisc_t *recv, void * v) {
 
 WASM_EXPORT(wasm_bridge_new_Graph)
 void *wasm_bridge_new_Graph() {
-  void *ret = malloc(sizeof(Agraph_t));
+  void *ret = bridge_alloc(sizeof(Agraph_t));
   memset(ret, 0, sizeof(Agraph_t));
   return ret;
 }
@@ -1162,7 +1165,7 @@ void wasm_bridge_set_Graph_root(Agraph_t *recv, void * v) {
 
 WASM_EXPORT(wasm_bridge_new_Attr)
 void *wasm_bridge_new_Attr() {
-  void *ret = malloc(sizeof(Agattr_t));
+  void *ret = bridge_alloc(sizeof(Agattr_t));
   memset(ret, 0, sizeof(Agattr_t));
   return ret;
 }
@@ -1180,7 +1183,7 @@ void wasm_bridge_set_Attr_h(Agattr_t *recv, void * v) {
 }
 
 WASM_EXPORT(wasm_bridge_get_Attr_str)
-void wasm_bridge_get_Attr_str(Agattr_t *recv, GoSlice ** ret) {GoSlice *v = (GoSlice *)malloc(sizeof(GoSlice));
+void wasm_bridge_get_Attr_str(Agattr_t *recv, GoSlice ** ret) {GoSlice *v = (GoSlice *)bridge_alloc(sizeof(GoSlice));
   int v_length = 0;
   // A NULL-terminated array may itself be NULL (Graphviz passes a text
   // layout's fontpath only when verbose); scanning it would read address 0.
@@ -1188,7 +1191,7 @@ void wasm_bridge_get_Attr_str(Agattr_t *recv, GoSlice ** ret) {GoSlice *v = (GoS
     v_length++;
   }
   v->len = v_length;
-  void **v_data = (void **)malloc(8 * v_length);
+  void **v_data = (void **)bridge_alloc(8 * v_length);
   v->data = v_data;
   for (int i = 0; i < v_length; i++) {
   GoString *v = newString(recv->str[i]);
@@ -1201,7 +1204,7 @@ void wasm_bridge_get_Attr_str(Agattr_t *recv, GoSlice ** ret) {GoSlice *v = (GoS
 
 WASM_EXPORT(wasm_bridge_new_Sym)
 void *wasm_bridge_new_Sym() {
-  void *ret = malloc(sizeof(Agsym_t));
+  void *ret = bridge_alloc(sizeof(Agsym_t));
   memset(ret, 0, sizeof(Agsym_t));
   return ret;
 }
@@ -1252,7 +1255,7 @@ void wasm_bridge_set_Sym_kind(Agsym_t *recv, unsigned long int v) {
 
 WASM_EXPORT(wasm_bridge_new_DictMethod)
 void *wasm_bridge_new_DictMethod() {
-  void *ret = malloc(sizeof(Dtmethod_t));
+  void *ret = bridge_alloc(sizeof(Dtmethod_t));
   memset(ret, 0, sizeof(Dtmethod_t));
   return ret;
 }
@@ -1270,7 +1273,7 @@ void wasm_bridge_set_DictMethod_type(Dtmethod_t *recv, long long int v) {
 
 WASM_EXPORT(wasm_bridge_new_DictData)
 void *wasm_bridge_new_DictData() {
-  void *ret = malloc(sizeof(Dtdata_t));
+  void *ret = bridge_alloc(sizeof(Dtdata_t));
   memset(ret, 0, sizeof(Dtdata_t));
   return ret;
 }
@@ -1299,7 +1302,7 @@ void wasm_bridge_set_DictData_size(Dtdata_t *recv, long long int v) {
 
 WASM_EXPORT(wasm_bridge_new_Dict)
 void *wasm_bridge_new_Dict() {
-  void *ret = malloc(sizeof(Dict_t));
+  void *ret = bridge_alloc(sizeof(Dict_t));
   memset(ret, 0, sizeof(Dict_t));
   return ret;
 }
@@ -1318,23 +1321,23 @@ void wasm_bridge_set_Dict_data(Dict_t *recv, void * v) {
 
 WASM_EXPORT(wasm_bridge_new_DictStat)
 void *wasm_bridge_new_DictStat() {
-  void *ret = malloc(sizeof(Dtstat_t));
+  void *ret = bridge_alloc(sizeof(Dtstat_t));
   memset(ret, 0, sizeof(Dtstat_t));
   return ret;
 }
 
 WASM_EXPORT(wasm_bridge_new_Context)
 void *wasm_bridge_new_Context() {
-  void *ret = malloc(sizeof(GVC_t));
+  void *ret = bridge_alloc(sizeof(GVC_t));
   memset(ret, 0, sizeof(GVC_t));
   return ret;
 }
 
 WASM_EXPORT(wasm_bridge_get_Context_apis)
-void wasm_bridge_get_Context_apis(GVC_t *recv, GoSlice ** ret) {GoSlice *v = (GoSlice *)malloc(sizeof(GoSlice));
+void wasm_bridge_get_Context_apis(GVC_t *recv, GoSlice ** ret) {GoSlice *v = (GoSlice *)bridge_alloc(sizeof(GoSlice));
   int v_length = 5;
   v->len = v_length;
-  void **v_data = (void **)malloc(8 * v_length);
+  void **v_data = (void **)bridge_alloc(8 * v_length);
   v->data = v_data;
   for (int i = 0; i < v_length; i++) {
   gvplugin_available_t * v = (gvplugin_available_t *)recv->apis[i];
@@ -1355,10 +1358,10 @@ void wasm_bridge_set_Context_apis(GVC_t *recv, GoSlice * v) {
 }
 
 WASM_EXPORT(wasm_bridge_get_Context_api)
-void wasm_bridge_get_Context_api(GVC_t *recv, GoSlice ** ret) {GoSlice *v = (GoSlice *)malloc(sizeof(GoSlice));
+void wasm_bridge_get_Context_api(GVC_t *recv, GoSlice ** ret) {GoSlice *v = (GoSlice *)bridge_alloc(sizeof(GoSlice));
   int v_length = 5;
   v->len = v_length;
-  void **v_data = (void **)malloc(8 * v_length);
+  void **v_data = (void **)bridge_alloc(8 * v_length);
   v->data = v_data;
   for (int i = 0; i < v_length; i++) {
   gvplugin_available_t * v = (gvplugin_available_t *)recv->api[i];
@@ -1380,7 +1383,7 @@ void wasm_bridge_set_Context_api(GVC_t *recv, GoSlice * v) {
 
 WASM_EXPORT(wasm_bridge_new_PluginAvailable)
 void *wasm_bridge_new_PluginAvailable() {
-  void *ret = malloc(sizeof(gvplugin_available_t));
+  void *ret = bridge_alloc(sizeof(gvplugin_available_t));
   memset(ret, 0, sizeof(gvplugin_available_t));
   return ret;
 }
@@ -1420,7 +1423,7 @@ void wasm_bridge_set_PluginAvailable_typeptr(gvplugin_available_t *recv, void * 
 
 WASM_EXPORT(wasm_bridge_new_PluginPackage)
 void *wasm_bridge_new_PluginPackage() {
-  void *ret = malloc(sizeof(gvplugin_package_t));
+  void *ret = bridge_alloc(sizeof(gvplugin_package_t));
   memset(ret, 0, sizeof(gvplugin_package_t));
   return ret;
 }
@@ -1438,7 +1441,7 @@ void wasm_bridge_set_PluginPackage_name(gvplugin_package_t *recv, void * v) {
 
 WASM_EXPORT(wasm_bridge_new_SymList)
 void *wasm_bridge_new_SymList() {
-  void *ret = malloc(sizeof(lt_symlist_t));
+  void *ret = bridge_alloc(sizeof(lt_symlist_t));
   memset(ret, 0, sizeof(lt_symlist_t));
   return ret;
 }
@@ -1467,7 +1470,7 @@ void wasm_bridge_set_SymList_address(lt_symlist_t *recv, void * v) {
 
 WASM_EXPORT(wasm_bridge_new_UserShape)
 void *wasm_bridge_new_UserShape() {
-  void *ret = malloc(sizeof(usershape_t));
+  void *ret = bridge_alloc(sizeof(usershape_t));
   memset(ret, 0, sizeof(usershape_t));
   return ret;
 }
@@ -1617,7 +1620,7 @@ void wasm_bridge_set_UserShape_datasize(usershape_t *recv, unsigned long long in
 
 WASM_EXPORT(wasm_bridge_new_ObjectState)
 void *wasm_bridge_new_ObjectState() {
-  void *ret = malloc(sizeof(obj_state_t));
+  void *ret = bridge_alloc(sizeof(obj_state_t));
   memset(ret, 0, sizeof(obj_state_t));
   return ret;
 }
@@ -1747,7 +1750,7 @@ void wasm_bridge_set_ObjectState_penwidth(obj_state_t *recv, double v) {
 }
 
 WASM_EXPORT(wasm_bridge_get_ObjectState_rawstyle)
-void wasm_bridge_get_ObjectState_rawstyle(obj_state_t *recv, GoSlice ** ret) {GoSlice *v = (GoSlice *)malloc(sizeof(GoSlice));
+void wasm_bridge_get_ObjectState_rawstyle(obj_state_t *recv, GoSlice ** ret) {GoSlice *v = (GoSlice *)bridge_alloc(sizeof(GoSlice));
   int v_length = 0;
   // A NULL-terminated array may itself be NULL (Graphviz passes a text
   // layout's fontpath only when verbose); scanning it would read address 0.
@@ -1755,7 +1758,7 @@ void wasm_bridge_get_ObjectState_rawstyle(obj_state_t *recv, GoSlice ** ret) {Go
     v_length++;
   }
   v->len = v_length;
-  void **v_data = (void **)malloc(8 * v_length);
+  void **v_data = (void **)bridge_alloc(8 * v_length);
   v->data = v_data;
   for (int i = 0; i < v_length; i++) {
   GoString *v = newString(recv->rawstyle[i]);
@@ -1790,7 +1793,7 @@ void wasm_bridge_set_ObjectState_id(obj_state_t *recv, void * v) {
 
 WASM_EXPORT(wasm_bridge_new_Job)
 void *wasm_bridge_new_Job() {
-  void *ret = malloc(sizeof(GVJ_t));
+  void *ret = bridge_alloc(sizeof(GVJ_t));
   memset(ret, 0, sizeof(GVJ_t));
   return ret;
 }
@@ -1977,7 +1980,7 @@ void wasm_bridge_set_Job_pointer(GVJ_t *recv, void * v) {
 
 WASM_EXPORT(wasm_bridge_new_Point)
 void *wasm_bridge_new_Point() {
-  void *ret = malloc(sizeof(point));
+  void *ret = bridge_alloc(sizeof(point));
   memset(ret, 0, sizeof(point));
   return ret;
 }
@@ -2006,7 +2009,7 @@ void wasm_bridge_set_Point_y(point *recv, long long int v) {
 
 WASM_EXPORT(wasm_bridge_new_BoxFloat)
 void *wasm_bridge_new_BoxFloat() {
-  void *ret = malloc(sizeof(boxf));
+  void *ret = bridge_alloc(sizeof(boxf));
   memset(ret, 0, sizeof(boxf));
   return ret;
 }
@@ -2037,7 +2040,7 @@ void wasm_bridge_set_BoxFloat_ur(boxf *recv, void * v) {
 
 WASM_EXPORT(wasm_bridge_new_Box)
 void *wasm_bridge_new_Box() {
-  void *ret = malloc(sizeof(box));
+  void *ret = bridge_alloc(sizeof(box));
   memset(ret, 0, sizeof(box));
   return ret;
 }
@@ -2068,16 +2071,16 @@ void wasm_bridge_set_Box_ur(box *recv, void * v) {
 
 WASM_EXPORT(wasm_bridge_new_Color)
 void *wasm_bridge_new_Color() {
-  void *ret = malloc(sizeof(gvcolor_t));
+  void *ret = bridge_alloc(sizeof(gvcolor_t));
   memset(ret, 0, sizeof(gvcolor_t));
   return ret;
 }
 
 WASM_EXPORT(wasm_bridge_get_Color_rgba_double)
-void wasm_bridge_get_Color_rgba_double(gvcolor_t *recv, GoSlice ** ret) {GoSlice *v = (GoSlice *)malloc(sizeof(GoSlice));
+void wasm_bridge_get_Color_rgba_double(gvcolor_t *recv, GoSlice ** ret) {GoSlice *v = (GoSlice *)bridge_alloc(sizeof(GoSlice));
   int v_length = 4;
   v->len = v_length;
-  void **v_data = (void **)malloc(8 * v_length);
+  void **v_data = (void **)bridge_alloc(8 * v_length);
   v->data = v_data;
   for (int i = 0; i < v_length; i++) {
   double v = recv->u.RGBA[i];
@@ -2099,10 +2102,10 @@ void wasm_bridge_set_Color_rgba_double(gvcolor_t *recv, GoSlice * v) {
 }
 
 WASM_EXPORT(wasm_bridge_get_Color_hsva)
-void wasm_bridge_get_Color_hsva(gvcolor_t *recv, GoSlice ** ret) {GoSlice *v = (GoSlice *)malloc(sizeof(GoSlice));
+void wasm_bridge_get_Color_hsva(gvcolor_t *recv, GoSlice ** ret) {GoSlice *v = (GoSlice *)bridge_alloc(sizeof(GoSlice));
   int v_length = 4;
   v->len = v_length;
-  void **v_data = (void **)malloc(8 * v_length);
+  void **v_data = (void **)bridge_alloc(8 * v_length);
   v->data = v_data;
   for (int i = 0; i < v_length; i++) {
   double v = recv->u.HSVA[i];
@@ -2124,10 +2127,10 @@ void wasm_bridge_set_Color_hsva(gvcolor_t *recv, GoSlice * v) {
 }
 
 WASM_EXPORT(wasm_bridge_get_Color_rgba_uint)
-void wasm_bridge_get_Color_rgba_uint(gvcolor_t *recv, GoSlice ** ret) {GoSlice *v = (GoSlice *)malloc(sizeof(GoSlice));
+void wasm_bridge_get_Color_rgba_uint(gvcolor_t *recv, GoSlice ** ret) {GoSlice *v = (GoSlice *)bridge_alloc(sizeof(GoSlice));
   int v_length = 4;
   v->len = v_length;
-  void **v_data = (void **)malloc(8 * v_length);
+  void **v_data = (void **)bridge_alloc(8 * v_length);
   v->data = v_data;
   for (int i = 0; i < v_length; i++) {
   unsigned int v = (unsigned int)recv->u.rgba[i];
@@ -2148,10 +2151,10 @@ void wasm_bridge_set_Color_rgba_uint(gvcolor_t *recv, GoSlice * v) {
 }
 
 WASM_EXPORT(wasm_bridge_get_Color_rgba_int)
-void wasm_bridge_get_Color_rgba_int(gvcolor_t *recv, GoSlice ** ret) {GoSlice *v = (GoSlice *)malloc(sizeof(GoSlice));
+void wasm_bridge_get_Color_rgba_int(gvcolor_t *recv, GoSlice ** ret) {GoSlice *v = (GoSlice *)bridge_alloc(sizeof(GoSlice));
   int v_length = 4;
   v->len = v_length;
-  void **v_data = (void **)malloc(8 * v_length);
+  void **v_data = (void **)bridge_alloc(8 * v_length);
   v->data = v_data;
   for (int i = 0; i < v_length; i++) {
   int v = (int)recv->u.rrggbbaa[i];
@@ -2206,7 +2209,7 @@ void wasm_bridge_set_Color_type(gvcolor_t *recv, int v) {
 
 WASM_EXPORT(wasm_bridge_new_PointFloat)
 void *wasm_bridge_new_PointFloat() {
-  void *ret = malloc(sizeof(pointf));
+  void *ret = bridge_alloc(sizeof(pointf));
   memset(ret, 0, sizeof(pointf));
   return ret;
 }
@@ -2235,7 +2238,7 @@ void wasm_bridge_set_PointFloat_y(pointf *recv, double v) {
 
 WASM_EXPORT(wasm_bridge_new_PostscriptAlias)
 void *wasm_bridge_new_PostscriptAlias() {
-  void *ret = malloc(sizeof(PostscriptAlias));
+  void *ret = bridge_alloc(sizeof(PostscriptAlias));
   memset(ret, 0, sizeof(PostscriptAlias));
   return ret;
 }
@@ -2341,7 +2344,7 @@ void wasm_bridge_set_PostscriptAlias_svg_font_style(PostscriptAlias *recv, void 
 
 WASM_EXPORT(wasm_bridge_new_TextFont)
 void *wasm_bridge_new_TextFont() {
-  void *ret = malloc(sizeof(textfont_t));
+  void *ret = bridge_alloc(sizeof(textfont_t));
   memset(ret, 0, sizeof(textfont_t));
   return ret;
 }
@@ -2414,7 +2417,7 @@ void wasm_bridge_set_TextFont_count(textfont_t *recv, unsigned long long int v) 
 
 WASM_EXPORT(wasm_bridge_new_Textspan)
 void *wasm_bridge_new_Textspan() {
-  void *ret = malloc(sizeof(textspan_t));
+  void *ret = bridge_alloc(sizeof(textspan_t));
   memset(ret, 0, sizeof(textspan_t));
   return ret;
 }
@@ -2488,7 +2491,7 @@ void wasm_bridge_set_Textspan_just(textspan_t *recv, long long int v) {
 
 WASM_EXPORT(wasm_bridge_new_RenderEngine)
 void *wasm_bridge_new_RenderEngine() {
-  void *ret = malloc(sizeof(gvrender_engine_t));
+  void *ret = bridge_alloc(sizeof(gvrender_engine_t));
   memset(ret, 0, sizeof(gvrender_engine_t));
   return ret;
 }
@@ -2645,7 +2648,7 @@ void wasm_bridge_set_RenderEngine_library_shape(gvrender_engine_t *recv) {
 
 WASM_EXPORT(wasm_bridge_new_TextLayoutEngine)
 void *wasm_bridge_new_TextLayoutEngine() {
-  void *ret = malloc(sizeof(gvtextlayout_engine_t));
+  void *ret = bridge_alloc(sizeof(gvtextlayout_engine_t));
   memset(ret, 0, sizeof(gvtextlayout_engine_t));
   return ret;
 }
@@ -2657,7 +2660,7 @@ void wasm_bridge_set_TextLayoutEngine_textlayout(gvtextlayout_engine_t *recv) {
 
 WASM_EXPORT(wasm_bridge_new_LoadImageEngine)
 void *wasm_bridge_new_LoadImageEngine() {
-  void *ret = malloc(sizeof(gvloadimage_engine_t));
+  void *ret = bridge_alloc(sizeof(gvloadimage_engine_t));
   memset(ret, 0, sizeof(gvloadimage_engine_t));
   return ret;
 }
@@ -2669,7 +2672,7 @@ void wasm_bridge_set_LoadImageEngine_load_image(gvloadimage_engine_t *recv) {
 
 WASM_EXPORT(wasm_bridge_new_DeviceFeatures)
 void *wasm_bridge_new_DeviceFeatures() {
-  void *ret = malloc(sizeof(gvdevice_features_t));
+  void *ret = bridge_alloc(sizeof(gvdevice_features_t));
   memset(ret, 0, sizeof(gvdevice_features_t));
   return ret;
 }
@@ -2699,7 +2702,7 @@ void wasm_bridge_set_DeviceFeatures_default_dpi(gvdevice_features_t *recv, void 
 
 WASM_EXPORT(wasm_bridge_new_RenderFeatures)
 void *wasm_bridge_new_RenderFeatures() {
-  void *ret = malloc(sizeof(gvrender_features_t));
+  void *ret = bridge_alloc(sizeof(gvrender_features_t));
   memset(ret, 0, sizeof(gvrender_features_t));
   return ret;
 }
@@ -2739,7 +2742,7 @@ void wasm_bridge_set_RenderFeatures_color_type(gvrender_features_t *recv, int v)
 
 WASM_EXPORT(wasm_bridge_new_PluginInstalled)
 void *wasm_bridge_new_PluginInstalled() {
-  void *ret = malloc(sizeof(gvplugin_installed_t));
+  void *ret = bridge_alloc(sizeof(gvplugin_installed_t));
   memset(ret, 0, sizeof(gvplugin_installed_t));
   return ret;
 }
@@ -2801,7 +2804,7 @@ void wasm_bridge_set_PluginInstalled_features(gvplugin_installed_t *recv, void *
 
 WASM_EXPORT(wasm_bridge_new_PluginAPI)
 void *wasm_bridge_new_PluginAPI() {
-  void *ret = malloc(sizeof(gvplugin_api_t));
+  void *ret = bridge_alloc(sizeof(gvplugin_api_t));
   memset(ret, 0, sizeof(gvplugin_api_t));
   return ret;
 }
@@ -2819,7 +2822,7 @@ void wasm_bridge_set_PluginAPI_api(gvplugin_api_t *recv, int v) {
 
 WASM_EXPORT(wasm_bridge_set_PluginAPI_types)
 void wasm_bridge_set_PluginAPI_types(gvplugin_api_t *recv, GoSlice * v) {
-  recv->types = (gvplugin_installed_t *)malloc(sizeof(gvplugin_installed_t) * v->len);
+  recv->types = (gvplugin_installed_t *)bridge_alloc(sizeof(gvplugin_installed_t) * v->len);
   for (int i = 0; i < v->len; i++) {
     void *elem = ((void **)v->data)[i * 2];
     memcpy(&recv->types[i], elem, sizeof(gvplugin_installed_t));
@@ -2828,7 +2831,7 @@ void wasm_bridge_set_PluginAPI_types(gvplugin_api_t *recv, GoSlice * v) {
 
 WASM_EXPORT(wasm_bridge_new_PluginLibrary)
 void *wasm_bridge_new_PluginLibrary() {
-  void *ret = malloc(sizeof(gvplugin_library_t));
+  void *ret = bridge_alloc(sizeof(gvplugin_library_t));
   memset(ret, 0, sizeof(gvplugin_library_t));
   return ret;
 }
@@ -2846,7 +2849,7 @@ void wasm_bridge_set_PluginLibrary_package_name(gvplugin_library_t *recv, void *
 
 WASM_EXPORT(wasm_bridge_set_PluginLibrary_apis)
 void wasm_bridge_set_PluginLibrary_apis(gvplugin_library_t *recv, GoSlice * v) {
-  recv->apis = (gvplugin_api_t *)malloc(sizeof(gvplugin_api_t) * v->len);
+  recv->apis = (gvplugin_api_t *)bridge_alloc(sizeof(gvplugin_api_t) * v->len);
   for (int i = 0; i < v->len; i++) {
     void *elem = ((void **)v->data)[i * 2];
     memcpy(&recv->apis[i], elem, sizeof(gvplugin_api_t));
@@ -3751,7 +3754,7 @@ void wasm_bridge_Dict_stat(void * _arg0, void * _arg1, int _arg2, int* _arg3) {
 WASM_EXPORT(wasm_bridge_getContextWithPlugins)
 void wasm_bridge_getContextWithPlugins(GoSlice * _arg0, int _arg1, void ** _arg2) {
   const lt_symlist_t * arg0;
-  arg0 = (const lt_symlist_t *)malloc(sizeof(const lt_symlist_t) * _arg0->len);
+  arg0 = (const lt_symlist_t *)bridge_alloc(sizeof(const lt_symlist_t) * _arg0->len);
   for (int i = 0; i < _arg0->len; i++) {
     void *elem = ((void **)_arg0->data)[i * 2];
     memcpy(&arg0[i], elem, sizeof(const lt_symlist_t));
