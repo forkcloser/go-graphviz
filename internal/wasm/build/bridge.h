@@ -1,10 +1,21 @@
 // The hand-written bridge functions bind.proto binds by alias, so that the
 // generated bind.c can call them; patch.c defines them.
+//
+// Address 0 is ordinary memory in the module. Reading through a NULL gives
+// what lies there and writing through one overwrites it: neither traps, in
+// these functions or in the generated bind.c, so nothing finds a NULL but a
+// check.
 #ifndef BRIDGE_H
 #define BRIDGE_H
 
+#include <stddef.h>
+
 #include "gvc.h"
 #include "gvplugin.h"
+
+// bridge_alloc is malloc for a block that is written to at once: with no
+// memory for it, it stops the module.
+void *bridge_alloc(size_t size);
 
 // bridge_free_context is gvFreeContext and then frees the plugin list the
 // context was made from, unless it is the built-in one.

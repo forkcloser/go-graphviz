@@ -25,14 +25,17 @@ typedef struct { int len; void *data; } GoSlice;
 typedef struct { void *t; void *v; } GoInterface;
 
 static GoString *newStringWithLength(char *src, int length) {
-  GoString *ret = (GoString *)malloc(sizeof(GoString));
+  GoString *ret = (GoString *)bridge_alloc(sizeof(GoString));
   ret->p = src;
   ret->n = length;
   return ret;
 }
 
+// A string Graphviz does not have is NULL, the value of an attribute that is
+// not there for one: it is the empty string, where strlen would read address
+// 0 and hand out what lies there.
 static GoString *newString(char *src) {
-  return newStringWithLength(src, strlen(src));
+  return newStringWithLength(src, src == NULL ? 0 : strlen(src));
 }
 
 static void to_string_ptr(void *arg) {
@@ -42,7 +45,7 @@ static void to_string_ptr(void *arg) {
 
 static void to_string_ptr_with_length(void *arg, int length) {
   char **strptr = (char **)arg;
-  *(void **)arg = newStringWithLength(*strptr, length);
+  *(void **)arg = newStringWithLength(*strptr, *strptr == NULL ? 0 : length);
 }
 
 {{- range .ExportCallbackFunctions }}
@@ -75,7 +78,7 @@ int wasm_bridge_get_{{ .Name }}() {
 {{- if .HasConstructor }}
 WASM_EXPORT(wasm_bridge_new_{{ .Name }})
 void *wasm_bridge_new_{{ .Name }}() {
-  void *ret = malloc(sizeof({{ .Type }}));
+  void *ret = bridge_alloc(sizeof({{ .Type }}));
   memset(ret, 0, sizeof({{ .Type }}));
   return ret;
 }
@@ -185,7 +188,7 @@ void wasm_bridge_{{ .Name }}({{- range .Args -}}{{- .Value.WasmType }} _arg{{- .
     {{- end }}
   }
   {{- else }}
-  {{ .Dst }} = ({{ .Value.CType }})malloc(sizeof({{ .Value.Elem.CType }}) * {{ .Src }}->len);
+  {{ .Dst }} = ({{ .Value.CType }})bridge_alloc(sizeof({{ .Value.Elem.CType }}) * {{ .Src }}->len);
   for (int i = 0; i < {{ .Src }}->len; i++) {
     void *elem = ((void **){{ .Src }}->data)[i * 2];
     {{- if .Value.IsPtrValue }}
@@ -210,7 +213,7 @@ void wasm_bridge_{{ .Name }}({{- range .Args -}}{{- .Value.WasmType }} _arg{{- .
   {{- else if .IsFloat }}
   double {{ .Dst }} = {{ .Src }};
   {{- else if .IsStruct }}
-  void *{{ .Dst }} = malloc(sizeof({{ .Src }}));
+  void *{{ .Dst }} = bridge_alloc(sizeof({{ .Src }}));
   memcpy({{ .Dst }}, &{{ .Src }}, sizeof({{ .Src }}));
   {{- else }}
   {{ .CType }} {{ .Dst }} = {{ .Converter }}{{ .Src }};
@@ -218,7 +221,7 @@ void wasm_bridge_{{ .Name }}({{- range .Args -}}{{- .Value.WasmType }} _arg{{- .
 {{- end -}}
 
 {{- define "toSlice" -}}
-  GoSlice *{{ .Dst }} = (GoSlice *)malloc(sizeof(GoSlice));
+  GoSlice *{{ .Dst }} = (GoSlice *)bridge_alloc(sizeof(GoSlice));
   {{- if .FixedArrayNum }}
   int {{ .Dst }}_length = {{ .FixedArrayNum }};
   {{- else if .ArrayNumArgIndex }}
@@ -234,7 +237,7 @@ void wasm_bridge_{{ .Name }}({{- range .Args -}}{{- .Value.WasmType }} _arg{{- .
   int {{ .Dst }}_length = 0;
   {{- end }}
   {{ .Dst }}->len = {{ .Dst }}_length;
-  void **{{ .Dst }}_data = (void **)malloc(8 * {{ .Dst }}_length);
+  void **{{ .Dst }}_data = (void **)bridge_alloc(8 * {{ .Dst }}_length);
   {{ .Dst }}->data = {{ .Dst }}_data;
   for (int i = 0; i < {{ .Dst }}_length; i++) {
     {{- template "toGoValue" .Elem }}

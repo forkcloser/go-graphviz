@@ -44,6 +44,16 @@ static lt_symlist_t symlist_zero = {NULL, NULL};
 
 typedef struct { int len; void *data; } GoSlice;
 
+// bridge_alloc stops the module where malloc has no memory: a block of no
+// size may be NULL, and is never written to.
+void *bridge_alloc(size_t size) {
+  void *block = malloc(size);
+  if (block == NULL && size != 0) {
+    __builtin_trap();
+  }
+  return block;
+}
+
 WASM_EXPORT(wasm_bridge_PluginAPI_zero)
 void wasm_bridge_PluginAPI_zero(void **ret) {
   *ret = &api_zero;
@@ -65,10 +75,10 @@ void wasm_bridge_SymList_zero(void **ret) {
 // own, which lists them before the built-in ones, made one such call.
 WASM_EXPORT(wasm_bridge_SymList_default)
 void wasm_bridge_SymList_default(GoSlice **ret) {
-  GoSlice *v = (GoSlice *)malloc(sizeof(GoSlice));
+  GoSlice *v = (GoSlice *)bridge_alloc(sizeof(GoSlice));
   size_t len = sizeof(lt_preloaded_symbols) / sizeof(lt_preloaded_symbols[0]);
   v->len = len;
-  void **data = malloc(8 * len);
+  void **data = bridge_alloc(8 * len);
   v->data = data;
   for (int i = 0; i < len; i++) {
     *data = &lt_preloaded_symbols[i];
