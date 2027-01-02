@@ -1355,9 +1355,9 @@ var ErrNotAnObject = wasm.ErrNoObject
 var ErrNotInGraph = wasm.ErrNotInGraph
 
 // ErrOutOfMemory is returned by a call given more than the Graphviz
-// WebAssembly module's memory can take, which ends at 4 GiB: a text, a name
-// or a value too large for what is left of it. The size asked for follows
-// it. The gvc package returns it too.
+// WebAssembly module's memory can take, which ends a page short of 4 GiB: a
+// text, a name or a value too large for what is left of it. The size asked
+// for follows it. The gvc package returns it too.
 var ErrOutOfMemory = wasm.ErrOutOfMemory
 
 // ErrNotLoaded is returned by every function that reaches Graphviz, of this

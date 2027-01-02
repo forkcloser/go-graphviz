@@ -193,6 +193,12 @@ raw="${work}/out/graphviz.raw.wasm"
 # clusters nested a thousand deep, which dot draws, overflowed it.
 stack_size=$((8 * 1024 * 1024))
 
+# The module's memory stops a page short of 2^32 bytes. wasm-ld gives it no
+# maximum when it is not told, and the host grows it to 65,536 pages, where
+# the address past its last byte is 0: malloc then went outside the memory,
+# and the module trapped where it had an allocation to refuse.
+max_memory=$((65535 * 65536))
+
 echo "compiling the bridge against packcloser/graphviz ${graphviz_version} with wasi-sdk ${wasi_sdk_version}"
 # shellcheck disable=SC2086 # the two flag lists are lists
 "${sdk}/bin/clang" \
@@ -210,6 +216,7 @@ echo "compiling the bridge against packcloser/graphviz ${graphviz_version} with 
   -Wl,--export=free \
   -Wl,--no-entry \
   -Wl,-z,stack-size="${stack_size}" \
+  -Wl,--max-memory="${max_memory}" \
   -Wl,--error-limit=0 \
   -I"${inc}" \
   -I"${inc}/lib" \

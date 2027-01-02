@@ -26,3 +26,14 @@ func TestMallocOutOfMemory(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// The module's memory stops a page short of 2^32 bytes. At 2^32 the address
+// past its last byte is 0, and malloc went outside the memory where it had
+// an allocation to refuse.
+func TestMemoryStopsAPageShortOfItsAddresses(t *testing.T) {
+	const want = 1<<16 - 1
+
+	if pages, declared := mod.mod.Memory().Definition().Max(); !declared || pages != want {
+		t.Errorf("the module's memory has a maximum of %d pages (declared: %t), want %d", pages, declared, want)
+	}
+}
