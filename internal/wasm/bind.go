@@ -15,9 +15,12 @@ import (
 	"sync/atomic"
 	"unsafe"
 
+	"github.com/forkcloser/go-graphviz/internal/wasm/memory"
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
+	"github.com/tetratelabs/wazero/experimental"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
+	"github.com/tetratelabs/wazero/sys"
 	"go.farcloser.world/filesystem/dirs"
 )
 
@@ -2447,7 +2450,22 @@ func (m *WasmModule) loadWith(ctx context.Context, blob []byte, cache wazero.Com
 	if _, err := env.Instantiate(ctx); err != nil {
 		return err
 	}
-	if _, err := wasi_snapshot_preview1.Instantiate(ctx, r); err != nil {
+	// The module's exit leaves the module open. wazero's own proc_exit closes
+	// it, which frees its memory, and the memory is unmapped then (see
+	// memory.Allocator): a read of it by the Go half, and Graphviz's frames
+	// when the exit is in a call a callback made, which go on after the
+	// callback returns, would be a fault that ends the process. The exit is
+	// the error of the call it happens in, and no call follows a trap.
+	wasi := r.NewHostModuleBuilder(wasi_snapshot_preview1.ModuleName)
+	wasi_snapshot_preview1.NewFunctionExporter().ExportFunctions(wasi)
+	wasi = wasi.NewFunctionBuilder().WithGoModuleFunction(
+		api.GoModuleFunc(func(_ context.Context, _ api.Module, stack []uint64) {
+			panic(sys.NewExitError(uint32(stack[0])))
+		}),
+		[]api.ValueType{api.ValueTypeI32},
+		[]api.ValueType{},
+	).Export("proc_exit")
+	if _, err := wasi.Instantiate(ctx); err != nil {
 		return err
 	}
 
@@ -2455,8 +2473,10 @@ func (m *WasmModule) loadWith(ctx context.Context, blob []byte, cache wazero.Com
 	if err != nil {
 		return err
 	}
+	// The module's memory is in address space reserved for its maximum: it
+	// grows where it is, with no copy (see memory.Allocator).
 	instance, err := r.InstantiateModule(
-		ctx,
+		experimental.WithMemoryAllocator(ctx, memory.Allocator()),
 		compiled,
 		wazero.NewModuleConfig().
 			WithFSConfig(wazero.NewFSConfig().WithFSMount(m.fs, "/")).

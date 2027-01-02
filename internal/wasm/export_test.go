@@ -1,6 +1,11 @@
 package wasm
 
-import "context"
+import (
+	"context"
+	"errors"
+	"fmt"
+	"unsafe"
+)
 
 // LoadModule loads blob into a fresh module the way the package does at
 // import, for tests of a load that fails.
@@ -85,4 +90,91 @@ func PoisonNullPage() func() {
 	memory.Write(0, []byte{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff})
 
 	return func() { memory.Write(0, saved) }
+}
+
+// Fill takes the memory the module has and all it can grow by, and returns
+// spare blocks of eight bytes, taken first, for a test to free when it needs
+// room. No two of them are neighbours: freeing them leaves room for blocks
+// of their size and for nothing larger. After them it takes blocks of a
+// GiB, then of half the size each time malloc refuses one, until malloc
+// refuses eight bytes. The blocks are not written to. The module is the
+// process's: the test runs in a process of its own.
+//
+// It fills no memory that moves when it grows: that one is a slice the host
+// allocates anew and copies, and filling it costs the process several times
+// the module's 4 GiB.
+func Fill(ctx context.Context, spare int) ([]uint64, error) {
+	spares := make([]uint64, 0, spare)
+
+	for range spare {
+		block, err := mod.malloc(ctx, 8)
+		if err != nil {
+			return nil, err
+		}
+
+		spares = append(spares, block)
+
+		if _, err := mod.malloc(ctx, 8); err != nil {
+			return nil, err
+		}
+	}
+
+	before, pages := memoryAddress(), Pages()
+
+	if _, err := mod.malloc(ctx, 1<<24); err != nil {
+		return nil, err
+	}
+
+	if Pages() == pages || memoryAddress() != before {
+		return nil, fmt.Errorf("%w: from %d pages at %p to %d at %p",
+			errNotReserved, pages, before, Pages(), memoryAddress())
+	}
+
+	for size := uint64(1) << 30; size >= 8; size >>= 1 {
+		for {
+			_, err := mod.malloc(ctx, size)
+			if errors.Is(err, ErrOutOfMemory) {
+				break
+			}
+
+			if err != nil {
+				return nil, fmt.Errorf("malloc(%d) with %d pages: %w", size, Pages(), err)
+			}
+		}
+	}
+
+	return spares, nil
+}
+
+// errNotReserved is Fill's refusal of a memory that moved when it grew, or
+// did not grow.
+var errNotReserved = errors.New("the module's memory is not in reserved address space")
+
+// memoryAddress is where the module's memory is in the process.
+func memoryAddress() *byte {
+	view, _ := mod.mod.Memory().Read(0, 1)
+
+	return unsafe.SliceData(view)
+}
+
+// Pages is the module's memory size in 64 KiB pages.
+func Pages() uint32 {
+	pages, _ := mod.mod.Memory().Grow(0)
+
+	return pages
+}
+
+// NullPage reads the module's first eight bytes.
+func NullPage() []byte {
+	view, _ := mod.mod.Memory().Read(0, 8)
+
+	return append([]byte(nil), view...)
+}
+
+// ReadWord reads a 32-bit word of the package's module through the helper
+// the bindings read memory with.
+func ReadWord(ctx context.Context, addr uint64) error {
+	_, err := mod.readU32(ctx, addr)
+
+	return err
 }
